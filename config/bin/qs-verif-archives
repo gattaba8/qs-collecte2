@@ -1,0 +1,27 @@
+#!/bin/sh
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# Recalcule le SHA-256 de chaque pièce. Code retour 1 et ligne « ALERTE » si une pièce est altérée,
+# si l'inventaire échoue, ou si un manifeste existe sans être reconnu (qs-analyst lister l'ignore sans rien dire).
+set -u
+DOSSIERS=/srv/qs-archives/qs-collecte/archive/dossiers
+if ! LISTE=$(/usr/local/bin/qs-analyst lister --json); then
+    echo "ALERTE: inventaire impossible (qs-analyst lister a échoué)"; exit 1
+fi
+if ! NUMEROS=$(printf '%s' "$LISTE" | /usr/bin/python3 -c 'import json,sys; print("\n".join(d["numero"] for d in json.load(sys.stdin)))'); then
+    echo "ALERTE: inventaire illisible"; exit 1
+fi
+total=0; erreurs=0
+for numero in $NUMEROS; do
+    total=$((total + 1))
+    if ! /usr/local/bin/qs-analyst verifier "$numero" >/dev/null 2>&1; then
+        erreurs=$((erreurs + 1))
+        echo "ALERTE: pièce non intègre: $numero"
+    fi
+done
+manifestes=$(find "$DOSSIERS" -maxdepth 1 -type f -name 'P-*.json' | wc -l)
+if [ "$manifestes" -ne "$total" ]; then
+    erreurs=$((erreurs + manifestes - total))
+    echo "ALERTE: $((manifestes - total)) manifeste(s) présent(s) mais non reconnu(s) par qs-analyst"
+fi
+echo "verification: $total pièce(s), $erreurs erreur(s)"
+[ "$erreurs" -eq 0 ]

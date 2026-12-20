@@ -1,0 +1,32 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+abi <abi/4.0>,
+include <tunables/global>
+
+# Attaché par systemd (AppArmorProfile=qs-depot) ; attach_disconnected est nécessaire
+# à cause des espaces de noms de montage créés par systemd.
+profile qs-depot flags=(enforce, attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/python>
+
+  /usr/bin/python3.* mr,
+  /opt/qs-collecte/ r,
+  /opt/qs-collecte/.qs-collecte-managed r,
+  /opt/qs-collecte/app/ r,
+  /opt/qs-collecte/app/*.py r,
+
+  /srv/qs-archives/spool/ r,
+  /srv/qs-archives/spool/.qs-collecte-managed r,
+  /srv/qs-archives/spool/temporaire/ r,
+  /srv/qs-archives/spool/temporaire/.*.tmp rw,
+  /srv/qs-archives/spool/attente/ r,
+  /srv/qs-archives/spool/attente/P-*.json rwl -> /srv/qs-archives/spool/temporaire/.*.tmp,
+
+  # L'abstraction nameservice ouvre aussi UDP et IPv6 : systemd borne le reste
+  # (RestrictAddressFamilies, IPAddressAllow=localhost).
+  network inet stream,
+
+  # Originaux archivés : refusés même à root. « audit deny » journalise le refus,
+  # un simple « deny » serait silencieux.
+  audit deny /srv/qs-archives/qs-collecte/** rwlkmx,
+}

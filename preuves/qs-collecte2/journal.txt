@@ -1,0 +1,418 @@
+# Rejeu du cas 2 du README de qs-collecte2 (migration du serveur livré) sur un clone neuf de la VM vierge, 2026-12-20T16:12:01+00:00
+# Commandes lancées en root par l'agent invité UTM. Le « sudo » des commandes du README est conservé tel quel.
+
+$ apt-get update -q >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get install -y -q acl apparmor-utils auditd aide cryptsetup systemd-cryptsetup curl git python3 sudo 2>&1 | tail -1
+Processing triggers for libc-bin (2.41-12+deb13u5) ...
+[code retour 0]
+
+$ cat /etc/debian_version; uname -r; id gatta
+13.8
+6.12.118+deb13-arm64
+uid=1000(gatta) gid=1000(gatta) groups=1000(gatta),27(sudo)
+[code retour 0]
+
+$ runuser -u gatta -- git clone -q /home/gatta/qs-collecte2.bundle /home/gatta/qs-collecte2 2>/dev/null; cd /home/gatta/qs-collecte2 && git log --oneline -1
+b2bbd71 Trois groupes d'administration (exploitation, sécurité, sysadmins), groupe qs-analystes, technicien sans compte
+[code retour 0]
+
+$ cd /home/gatta/qs-collecte2 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s app/tests 2>&1 | tail -3
+Ran 26 tests in 5.858s
+
+OK
+[code retour 0]
+
+# Installation du serveur livré, puis deux dépôts
+
+$ cd /home/gatta/livre/QS-Collecte && QS_PORT=8080 ./install.sh /srv/qs-archives 2>&1 | tail -3; sleep 5
+État et journaux :
+  systemctl status qs-depot qs-archive
+  journalctl -u qs-depot -u qs-archive
+[code retour 0]
+
+$ for i in 1 2; do runuser -u gatta -- sh -c "printf \"piece qs-collecte2 $i\n\" > ~/piece$i.bin; curl -s --fail-with-body --data-binary @\$HOME/piece$i.bin -H Content-Type:application/octet-stream http://127.0.0.1:8080/pieces"; echo; done; sleep 4
+{"numero":"P-20261220T161519Z-78761acdcdbcffe9","sha256":"6645e658d84eb74cf51015af2ea5577f3e56e5d6e1c6e7b9d3821654cf4c919c"}
+{"numero":"P-20261220T161519Z-ed0dd4b6e118b51c","sha256":"82126ac505d2fc63f0cb18ff70c42a821023b77fd6d4998222f4589aeb145e35"}
+[code retour 0]
+
+$ sudo -u qs-collecte qs-analyst lister
+P-20261220T161519Z-78761acdcdbcffe9  6645e658d84eb74cf51015af2ea5577f3e56e5d6e1c6e7b9d3821654cf4c919c  21 octets
+P-20261220T161519Z-ed0dd4b6e118b51c  82126ac505d2fc63f0cb18ff70c42a821023b77fd6d4998222f4589aeb145e35  21 octets
+[code retour 0]
+
+# Cas 2 du README : migration du serveur livré
+
+$ sudo systemctl stop qs-depot; sleep 5; sudo ls /var/spool/qs-collecte/attente /var/spool/qs-collecte/traitement
+/var/spool/qs-collecte/attente:
+
+/var/spool/qs-collecte/traitement:
+[code retour 0]
+
+$ sudo systemctl stop qs-archive && sudo mv /srv/qs-archives /srv/qs-archives.avant-luks
+[code retour 0]
+
+$ cd /home/gatta/qs-collecte2 && sudo scripts/volume.sh /dev/vdb --je-confirme-effacer   # phrase de secours saisie trois fois (lignes de saisie retirées)
+== Partition GPT unique sur /dev/vdb
+== LUKS2 : saisis la PHRASE DE SECOURS (à conserver hors du serveur)
+== Fichier clé pour l'ouverture automatique au démarrage
+   Saisis encore la phrase de secours pour autoriser ce nouveau keyslot :
+== Système de fichiers et montage
+== Sauvegarde de l'en-tête LUKS (secret : à copier hors du serveur)
+/dev/mapper/qs_archives is active and is in use.
+  type:    LUKS2
+  cipher:  aes-xts-plain64
+  keysize: 512 bits
+  key location: keyring
+  device:  /dev/vdb1
+  sector size:  512
+  offset:  32768 sectors
+  size:    4157440 sectors
+  mode:    read/write
+TARGET           SOURCE                  FSTYPE OPTIONS
+/srv/qs-archives /dev/mapper/qs_archives ext4   rw,nosuid,nodev,noexec,relatime
+Volume prêt. Teste un redémarrage avant d'aller plus loin.
+[code retour 0]
+
+$ findmnt -no SOURCE /srv/qs-archives && sudo cp -a /srv/qs-archives.avant-luks/qs-collecte /srv/qs-archives/ && echo copie faite
+/dev/mapper/qs_archives
+copie faite
+[code retour 0]
+
+# Après le redémarrage
+
+$ uptime -p; findmnt -no SOURCE,OPTIONS /srv/qs-archives
+up 0 minutes
+/dev/mapper/qs_archives rw,nosuid,nodev,noexec,relatime
+[code retour 0]
+
+$ sudo passwd "$USER"   # mot de passe saisi, non reproduit
+[code retour 0]
+
+$ sudo rm -f /etc/sudoers.d/90-cloud-init-users && sudo visudo -c
+/etc/sudoers: parsed OK
+/etc/sudoers.d/README: parsed OK
+[code retour 0]
+
+$ runuser -u gatta -- sudo -k; runuser -u gatta -- sudo -n true   # équivaut à « sudo -k; sudo true » dans un second terminal
+sudo: a password is required
+[code retour 1]
+
+$ sudo scripts/deploy.sh 2>&1 | grep -v "perm used without an arch"
+
+== Pré-requis
+
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+premier déploiement : pas encore de base AIDE.
+
+== Comptes et groupes (moindre privilège : un compte par rôle)
+
+== Arrêt des services pendant la mise à jour
+
+== Code applicatif (root:root, lecture seule pour les services)
+
+== Arborescence des données sur le volume chiffré
+
+== Configuration, outils et unités
+
+== AppArmor : chargement des profils en mode enforce
+
+== sudo : règles des trois groupes d'administration, validées par visudo avant installation
+
+== Noyau : sysctl
+
+== Journaux : journald persistant et règles Audit
+
+== Retrait de l'ancien compte partagé qs-collecte (s'il ne possède plus rien)
+ATTENTION : des fichiers appartiennent encore à qs-collecte (voir README, migration).
+
+== Démarrage
+
+== AIDE : nouvelle référence (le déploiement est un changement autorisé)
+
+Déploiement terminé. Lance maintenant : sudo scripts/check.sh
+[code retour 0]
+
+$ for c in 'analyste1 qs-analystes' 'exploit1 qs-exploitation' 'secu1 qs-securite'; do set -- $c; adduser --disabled-password --comment '' $1 >/dev/null && adduser --quiet $1 $2; done; id analyste1 exploit1 secu1   # README : sudo adduser (mot de passe interactif)
+uid=1004(analyste1) gid=1004(analyste1) groups=1004(analyste1),100(users),107(qs-analystes)
+uid=1005(exploit1) gid=1005(exploit1) groups=1005(exploit1),100(users),1001(qs-exploitation)
+uid=1006(secu1) gid=1006(secu1) groups=1006(secu1),100(users),1002(qs-securite)
+[code retour 0]
+
+$ sudo adduser gatta qs-sysadmins
+[code retour 0]
+
+$ sudo deluser gatta sudo; id gatta; getent group sudo qs-sysadmins   # README : dans une nouvelle connexion SSH
+uid=1000(gatta) gid=1000(gatta) groups=1000(gatta),1003(qs-sysadmins)
+sudo:x:27:
+qs-sysadmins:x:1003:gatta
+[code retour 0]
+
+$ sudo -iu analyste1 qs-analyst lister
+P-20261220T161519Z-78761acdcdbcffe9  6645e658d84eb74cf51015af2ea5577f3e56e5d6e1c6e7b9d3821654cf4c919c  21 octets
+P-20261220T161519Z-ed0dd4b6e118b51c  82126ac505d2fc63f0cb18ff70c42a821023b77fd6d4998222f4589aeb145e35  21 octets
+[code retour 0]
+
+$ sudo find /var/spool/qs-collecte -type f -name 'P-*'
+[code retour 0]
+
+$ sudo rm -rf /var/spool/qs-collecte /srv/qs-archives.avant-luks
+[code retour 0]
+
+$ sudo scripts/deploy.sh 2>&1 | grep -v "perm used without an arch" | tail -12
+== Noyau : sysctl
+
+== Journaux : journald persistant et règles Audit
+
+== Retrait de l'ancien compte partagé qs-collecte (s'il ne possède plus rien)
+qs-collecte supprimé.
+
+== Démarrage
+
+== AIDE : nouvelle référence (le déploiement est un changement autorisé)
+
+Déploiement terminé. Lance maintenant : sudo scripts/check.sh
+[code retour 0]
+
+$ sudo scripts/check.sh analyste1 exploit1 secu1 gatta   # le 4e argument remplace $SUDO_USER : commandes lancées en root
+== 1. Socle : volume chiffré, services, profils
+  [OK] volume /srv/qs-archives = mapping LUKS qs_archives
+  [OK] qs-depot actif
+  [OK] qs-archive actif
+  [OK] qs-depot activé au démarrage
+  [OK] qs-archive activé au démarrage
+  [OK] qs-depot tourne sous qs-depot
+  [OK] qs-archive tourne sous qs-archive
+  [OK] profil AppArmor qs-depot appliqué (enforce)
+  [OK] profil AppArmor qs-archive appliqué (enforce)
+  [OK] aucune capability effective (dépôt)
+  [OK] NoNewPrivs actif (dépôt)
+  [OK] ancien compte partagé qs-collecte supprimé
+  [OK] qs-archive n'est pas membre de qs-analystes (inutile grâce au setgid)
+== 2. Parcours nominal : dépôt -> archivage -> vérification -> export
+  [OK] GET /health
+  [OK] dépôt 201, numéro P-20261220T162134Z-9b64c4ff76f332ef, SHA-256 identique
+  [OK] manifeste archivé en moins de 20 s
+  [OK] analyste : verifier
+  [OK] analyste : exporter dans son répertoire personnel
+  [OK] export identique à l'original (SHA-256)
+  [OK] journal du dépôt contient le numéro
+  [OK] journal de l'archivage contient le numéro
+  [OK] événement Audit de création dans les archives (clé qs_archive)
+  [OK] objet archivé présent : objets/…/8d55c1379dbe1e7aa8073aeee7276b45a13b27b605ed0863db27086f18cdcfee
+== 3. Le dépôt ne peut ni modifier ni supprimer un original archivé
+  [OK] DAC : qs-depot ne peut pas lire l'objet
+  [OK] DAC : qs-depot ne peut pas supprimer l'objet
+  [OK] DAC : qs-depot ne peut pas créer de manifeste
+  [OK] systemd : archives invisibles dans le namespace du dépôt
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas écrire
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas supprimer
+  [OK] l'objet est toujours intègre après ces tentatives
+== 4. Autres refus attendus
+  [OK] analyste : modification directe d'un original
+  [OK] analyste : export hors de son répertoire (garde-fou AppArmor de qs-analyst)
+  [OK] compte quelconque (nobody) : lecture des archives
+  [OK] qs-depot : pas de shell de connexion
+  [OK] worker sans réseau (seule l'interface lo)
+  [OK] dépôt : /etc en lecture seule dans son namespace (ProtectSystem, même root)
+  [OK] dépôt : écoute réseau hors 127.0.0.1
+== 5. sudo : trois groupes d'administration
+  [OK] exploitation (exploit1) : restart qs-depot autorisé
+  [OK] exploitation : autre service refusé
+  [OK] exploitation : journalctl avec pager refusé
+  [OK] exploitation : shell root refusé
+  [OK] exploitation : sauvegarde autorisée
+  [OK] exploitation : sauvegarde vers une autre destination refusée
+  [OK] exploitation : contrôle AIDE refusé (réservé à qs-securite)
+  [OK] sécurité (secu1) : contrôle AIDE autorisé
+  [OK] sécurité : recherche Audit des lectures de pièces autorisée
+  [OK] sécurité : relecture des sessions des administrateurs autorisée
+  [OK] sécurité : redémarrage d'un service refusé
+  [OK] sécurité : shell root refusé
+  [OK] analyste : aucune commande sudo
+  [OK] sysadmin (gatta) : root complet par qs-sysadmins, session enregistrée (log_output)
+  [OK] groupe sudo vide : le root complet passe uniquement par qs-sysadmins
+  [OK] règles sudo syntaxiquement valides
+  [OK] aucune règle NOPASSWD active (sudo sans mot de passe)
+== 6. Noyau, intégrité, journaux
+  [OK] sysctl : les 30 réglages de 90-qs-durcissement.conf sont en vigueur
+  [OK] AIDE : aucun écart sur les composants
+  [OK] vérification SHA-256 de toutes les pièces
+  [OK] journald : persistant, rétention 1 an, plafond 500M (90-qs.conf)
+  [OK] règles Audit des archives chargées
+  [OK] fichier clé LUKS root:root 0400
+
+Bilan : 60 OK, 0 KO
+[code retour 0]
+
+# Après le second redémarrage
+
+$ uptime -p; systemctl is-active qs-archives-audit qs-archive qs-depot
+up 0 minutes
+active
+active
+active
+[code retour 0]
+
+$ sudo scripts/check.sh analyste1 exploit1 secu1 gatta
+== 1. Socle : volume chiffré, services, profils
+  [OK] volume /srv/qs-archives = mapping LUKS qs_archives
+  [OK] qs-depot actif
+  [OK] qs-archive actif
+  [OK] qs-depot activé au démarrage
+  [OK] qs-archive activé au démarrage
+  [OK] qs-depot tourne sous qs-depot
+  [OK] qs-archive tourne sous qs-archive
+  [OK] profil AppArmor qs-depot appliqué (enforce)
+  [OK] profil AppArmor qs-archive appliqué (enforce)
+  [OK] aucune capability effective (dépôt)
+  [OK] NoNewPrivs actif (dépôt)
+  [OK] ancien compte partagé qs-collecte supprimé
+  [OK] qs-archive n'est pas membre de qs-analystes (inutile grâce au setgid)
+== 2. Parcours nominal : dépôt -> archivage -> vérification -> export
+  [OK] GET /health
+  [OK] dépôt 201, numéro P-20261220T162236Z-adc0bf49adf39389, SHA-256 identique
+  [OK] manifeste archivé en moins de 20 s
+  [OK] analyste : verifier
+  [OK] analyste : exporter dans son répertoire personnel
+  [OK] export identique à l'original (SHA-256)
+  [OK] journal du dépôt contient le numéro
+  [OK] journal de l'archivage contient le numéro
+  [OK] événement Audit de création dans les archives (clé qs_archive)
+  [OK] objet archivé présent : objets/…/6a58b8ebda27aa90cfdafe8b8edb6e4006206635ccb0c27b518bee0ce521a7cb
+== 3. Le dépôt ne peut ni modifier ni supprimer un original archivé
+  [OK] DAC : qs-depot ne peut pas lire l'objet
+  [OK] DAC : qs-depot ne peut pas supprimer l'objet
+  [OK] DAC : qs-depot ne peut pas créer de manifeste
+  [OK] systemd : archives invisibles dans le namespace du dépôt
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas écrire
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas supprimer
+  [OK] l'objet est toujours intègre après ces tentatives
+== 4. Autres refus attendus
+  [OK] analyste : modification directe d'un original
+  [OK] analyste : export hors de son répertoire (garde-fou AppArmor de qs-analyst)
+  [OK] compte quelconque (nobody) : lecture des archives
+  [OK] qs-depot : pas de shell de connexion
+  [OK] worker sans réseau (seule l'interface lo)
+  [OK] dépôt : /etc en lecture seule dans son namespace (ProtectSystem, même root)
+  [OK] dépôt : écoute réseau hors 127.0.0.1
+== 5. sudo : trois groupes d'administration
+  [OK] exploitation (exploit1) : restart qs-depot autorisé
+  [OK] exploitation : autre service refusé
+  [OK] exploitation : journalctl avec pager refusé
+  [OK] exploitation : shell root refusé
+  [OK] exploitation : sauvegarde autorisée
+  [OK] exploitation : sauvegarde vers une autre destination refusée
+  [OK] exploitation : contrôle AIDE refusé (réservé à qs-securite)
+  [OK] sécurité (secu1) : contrôle AIDE autorisé
+  [OK] sécurité : recherche Audit des lectures de pièces autorisée
+  [OK] sécurité : relecture des sessions des administrateurs autorisée
+  [OK] sécurité : redémarrage d'un service refusé
+  [OK] sécurité : shell root refusé
+  [OK] analyste : aucune commande sudo
+  [OK] sysadmin (gatta) : root complet par qs-sysadmins, session enregistrée (log_output)
+  [OK] groupe sudo vide : le root complet passe uniquement par qs-sysadmins
+  [OK] règles sudo syntaxiquement valides
+  [OK] aucune règle NOPASSWD active (sudo sans mot de passe)
+== 6. Noyau, intégrité, journaux
+  [OK] sysctl : les 30 réglages de 90-qs-durcissement.conf sont en vigueur
+  [OK] AIDE : aucun écart sur les composants
+  [OK] vérification SHA-256 de toutes les pièces
+  [OK] journald : persistant, rétention 1 an, plafond 500M (90-qs.conf)
+  [OK] règles Audit des archives chargées
+  [OK] fichier clé LUKS root:root 0400
+
+Bilan : 60 OK, 0 KO
+[code retour 0]
+
+# Groupes d'administration : les commandes autorisées fonctionnent malgré noexec
+
+$ sudo /usr/bin/aide --config=/etc/aide/qs-collecte.conf --check | grep -E "^AIDE|found"
+AIDE found NO differences between database and filesystem. Looks okay!!
+[code retour 0]
+
+$ sudo /usr/sbin/ausearch -i -k qs_lecture | tail -3   # lancé dans un pseudo-terminal, comme un humain
+type=SOCKADDR msg=audit(12/20/26 16:22:24.722:152) : saddr={ saddr_fam=netlink nlnk-fam=16 nlnk-pid=0 } 
+type=SYSCALL msg=audit(12/20/26 16:22:24.722:152) : arch=aarch64 syscall=sendto success=yes exit=1112 a0=0x3 a1=0xffffcbd55a00 a2=0x458 a3=0x0 items=1 ppid=1 pid=996 auid=unset uid=root gid=root euid=root suid=root fsuid=root egid=root sgid=root fsgid=root tty=(none) ses=unset comm=auditctl exe=/usr/sbin/auditctl subj=unconfined key=(null) 
+type=CONFIG_CHANGE msg=audit(12/20/26 16:22:24.722:152) : auid=unset ses=unset subj=unconfined op=add_rule key=qs_lecture list=exit res=yes 
+[code retour 0]
+
+$ sudo /usr/bin/grep -F DENIED /var/log/audit/audit.log | tail -1 | cut -c1-160
+type=AVC msg=audit(1797783758.278:264): apparmor="DENIED" operation="mknod" class="file" profile="qs-analyst" name="/tmp/fuite.bin" pid=1151 comm="python3" requ
+[code retour 0]
+
+$ sudo /usr/bin/journalctl --no-pager -u qs-verif-archives.service -u qs-aide.service | tail -3
+Dec 20 16:22:39 qs-collecte qs-verif-archives[1261]: verification: 4 pièce(s), 0 erreur(s)
+Dec 20 16:22:39 qs-collecte systemd[1]: qs-verif-archives.service: Deactivated successfully.
+Dec 20 16:22:39 qs-collecte systemd[1]: Finished qs-verif-archives.service - QS Collecte - vérification SHA-256 de toutes les pièces archivées.
+[code retour 0]
+
+# Enregistrement des sessions de qs-sysadmins : root est placé dans ce groupe le temps d'une commande, pour l'illustrer sans mot de passe
+
+$ setpriv --groups $(getent group qs-sysadmins | cut -d: -f3) sudo id >/dev/null; sudo sudoreplay -l | tail -2
+Dec 20 16:22:39 2026 : root : HOST=qs-collecte ; CWD=/home/gatta/qs-collecte2 ; USER=root ; TSID=000001 ; COMMAND=/usr/bin/id
+[code retour 0]
+
+# Sauvegarde par qs-exploitation, perte simulée, restauration par un administrateur système
+
+$ sudo qs-sauvegarde
+Sauvegarde : /srv/qs-archives/sauvegardes/qs-archives-20261220T162239Z.tar.gz (4 pièce(s) inventoriée(s), 4 manifeste(s) dans l'archive)
+[code retour 0]
+
+$ sudo rm -f /srv/qs-archives/qs-collecte/archive/objets/66/6645e658d84eb74cf51015af2ea5577f3e56e5d6e1c6e7b9d3821654cf4c919c   # perte simulée d'un original
+[code retour 0]
+
+$ sudo systemctl start qs-verif-archives.service; sudo journalctl -u qs-verif-archives -b --no-pager -o cat | grep -E "ALERTE|verification" | tail -2
+Job for qs-verif-archives.service failed because the control process exited with error code.
+See "systemctl status qs-verif-archives.service" and "journalctl -xeu qs-verif-archives.service" for details.
+ALERTE: pièce non intègre: P-20261220T161519Z-78761acdcdbcffe9
+verification: 4 pièce(s), 1 erreur(s)
+[code retour 0]
+
+$ F=$(sudo sh -c 'ls -1 /srv/qs-archives/sauvegardes/qs-archives-*.tar.gz' | tail -1); sudo scripts/restauration.sh "$F" 2>&1 | grep -v 'perm used without an arch'
+== Intégrité de la sauvegarde
+qs-archives-20261220T162239Z.tar.gz: OK
+qs-archives-20261220T162239Z.inventaire.txt: OK
+== Extraction (fichiers existants conservés : --skip-old-files)
+== Remise en conformité des droits et redémarrage
+
+== Pré-requis
+
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+aucun écart.
+
+== Comptes et groupes (moindre privilège : un compte par rôle)
+
+== Arrêt des services pendant la mise à jour
+
+== Code applicatif (root:root, lecture seule pour les services)
+
+== Arborescence des données sur le volume chiffré
+
+== Configuration, outils et unités
+
+== AppArmor : chargement des profils en mode enforce
+
+== sudo : règles des trois groupes d'administration, validées par visudo avant installation
+
+== Noyau : sysctl
+
+== Journaux : journald persistant et règles Audit
+
+== Retrait de l'ancien compte partagé qs-collecte (s'il ne possède plus rien)
+
+== Démarrage
+
+== AIDE : nouvelle référence (le déploiement est un changement autorisé)
+
+Déploiement terminé. Lance maintenant : sudo scripts/check.sh
+== Vérification de chaque pièce de l'inventaire
+  OK  P-20261220T161519Z-78761acdcdbcffe9
+  OK  P-20261220T161519Z-ed0dd4b6e118b51c
+  OK  P-20261220T162134Z-9b64c4ff76f332ef
+  OK  P-20261220T162236Z-adc0bf49adf39389
+Restauration vérifiée : 4 pièce(s).
+[code retour 0]
+
+$ sudo systemctl start qs-verif-archives.service && echo "vérification quotidienne : réussie"
+vérification quotidienne : réussie
+[code retour 0]
+

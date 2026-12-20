@@ -1,0 +1,40 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# Vérifier avec : visudo -cf <fichier>. Actions exactes, arguments figés : tout autre argument est refusé.
+# Trois groupes d'administration, du moins au plus privilégié. Aucun ne donne accès au contenu des pièces.
+
+# qs-exploitation : faire tourner le service au quotidien.
+# --no-pager est imposé : un pager (less) permettrait d'ouvrir un shell root.
+Cmnd_Alias QS_EXPLOIT = /usr/bin/systemctl restart qs-depot.service, \
+                        /usr/bin/systemctl restart qs-archive.service, \
+                        /usr/bin/systemctl --no-pager status qs-depot.service qs-archive.service, \
+                        /usr/bin/journalctl --no-pager -u qs-depot.service -u qs-archive.service, \
+                        /usr/bin/journalctl --no-pager -u qs-depot.service -u qs-archive.service --since today
+# "" : aucun argument, la sauvegarde va toujours sur le volume chiffré, dans un dossier réservé à root.
+Cmnd_Alias QS_SAUVEGARDE = /usr/local/sbin/qs-sauvegarde ""
+
+# qs-securite : contrôler l'intégrité et les accès, administrateurs compris, sans rien pouvoir modifier.
+Cmnd_Alias QS_CONTROLE = /usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check, \
+                         /usr/sbin/ausearch -i -k qs_lecture, \
+                         /usr/sbin/ausearch -i -k qs_archive, \
+                         /usr/sbin/ausearch -i -k qs_code, \
+                         /usr/sbin/ausearch -i -k qs_conf, \
+                         /usr/sbin/ausearch -i -k qs_mac, \
+                         /usr/sbin/ausearch -i -k qs_sudo, \
+                         /usr/sbin/ausearch -i -k qs_comptes, \
+                         /usr/sbin/ausearch -i -k qs_luks, \
+                         /usr/bin/grep -F DENIED /var/log/audit/audit.log, \
+                         /usr/bin/journalctl --no-pager -u qs-verif-archives.service -u qs-aide.service, \
+                         /usr/bin/sudoreplay -l, \
+                         /usr/bin/sudoreplay [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]
+
+# noexec : la commande autorisée ne peut pas lancer d'autre programme. !setenv : pas de variable imposée.
+# La sauvegarde lance tar et systemctl : pas de noexec pour elle, d'où l'absence d'argument.
+Defaults!QS_EXPLOIT !setenv, noexec
+Defaults!QS_CONTROLE !setenv, noexec
+Defaults!QS_SAUVEGARDE !setenv
+%qs-exploitation ALL=(root) QS_EXPLOIT, QS_SAUVEGARDE
+%qs-securite ALL=(root) QS_CONTROLE
+
+# qs-sysadmins : administration complète, avec mot de passe. Chaque session est enregistrée (sudoreplay).
+Defaults:%qs-sysadmins log_output
+%qs-sysadmins ALL=(ALL:ALL) ALL

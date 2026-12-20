@@ -1,0 +1,76 @@
+$ find /var/spool/qs-collecte /srv/qs-archives /opt/qs-collecte -maxdepth 4 -printf "%M %u:%g %p\n" 2>/dev/null | grep -v __pycache__
+drwxr-xr-x root:root /srv/qs-archives
+drwxr-x--- root:qs-spool /srv/qs-archives/spool
+drwx--s--- qs-depot:qs-spool /srv/qs-archives/spool/temporaire
+-rw------- qs-archive:qs-archive /srv/qs-archives/spool/temporaire/.verrou-archive
+drwx------ qs-archive:qs-archive /srv/qs-archives/spool/traitement
+drwx------ qs-archive:qs-archive /srv/qs-archives/spool/rejets
+-rw-r--r-- root:root /srv/qs-archives/spool/.qs-collecte-managed
+drwxrws--- qs-depot:qs-spool /srv/qs-archives/spool/attente
+drwx------ root:root /srv/qs-archives/quarantaine
+drwx------ root:root /srv/qs-archives/sauvegardes
+-rw------- root:root /srv/qs-archives/sauvegardes/qs-archives-20261220T162239Z.sha256
+-rw------- root:root /srv/qs-archives/sauvegardes/qs-archives-20261220T162239Z.tar.gz
+-rw------- root:root /srv/qs-archives/sauvegardes/qs-archives-20261220T162239Z.inventaire.txt
+drwx------ root:root /srv/qs-archives/lost+found
+drwxr-xr-x root:root /srv/qs-archives/qs-collecte
+-rw-r--r-- root:root /srv/qs-archives/qs-collecte/.qs-collecte-managed
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets/66
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets/8d
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets/82
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets/6a
+drwxr-s--- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T162300Z-3641a8963058126c.json
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T162134Z-9b64c4ff76f332ef.json
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T161519Z-78761acdcdbcffe9.json
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T162236Z-adc0bf49adf39389.json
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T161519Z-ed0dd4b6e118b51c.json
+drwxr-xr-x root:root /opt/qs-collecte
+drwxr-xr-x root:root /opt/qs-collecte/app
+-rw-r--r-- root:root /opt/qs-collecte/app/analyst.py
+-rw-r--r-- root:root /opt/qs-collecte/app/depot.py
+-rw-r--r-- root:root /opt/qs-collecte/app/frontend.py
+-rw-r--r-- root:root /opt/qs-collecte/app/archive.py
+-rw-r--r-- root:root /opt/qs-collecte/app/controle_demarrage.py
+-rw-r--r-- root:root /opt/qs-collecte/app/archivage.py
+-rw-r--r-- root:root /opt/qs-collecte/app/collecte.py
+-rw-r--r-- root:root /opt/qs-collecte/.qs-collecte-managed
+
+$ namei -l /srv/qs-archives/qs-collecte/archive/objets
+f: /srv/qs-archives/qs-collecte/archive/objets
+drwxr-xr-x root       root         /
+drwxr-xr-x root       root         srv
+drwxr-xr-x root       root         qs-archives
+drwxr-xr-x root       root         qs-collecte
+drwxr-s--- qs-archive qs-analystes archive
+drwxr-s--- qs-archive qs-analystes objets
+
+$ getfacl -Rps /srv/qs-archives /var/spool/qs-collecte 2>/dev/null; echo "(vide = aucune ACL étendue)"
+(vide = aucune ACL étendue)
+
+$ find / -xdev -type f -perm /6000 -printf "%m %u:%g %p\n" 2>/dev/null
+2755 root:shadow /usr/sbin/unix_chkpwd
+4755 root:root /usr/sbin/exim4
+2755 root:shadow /usr/bin/chage
+4755 root:root /usr/bin/chsh
+4755 root:root /usr/bin/umount
+4755 root:root /usr/bin/newgrp
+4755 root:root /usr/bin/sudo
+4755 root:root /usr/bin/passwd
+2755 root:_ssh /usr/bin/ssh-agent
+4755 root:root /usr/bin/gpasswd
+2755 root:crontab /usr/bin/crontab
+2755 root:shadow /usr/bin/expiry
+2755 root:mail /usr/bin/dotlockfile
+4755 root:root /usr/bin/su
+4755 root:root /usr/bin/chfn
+4755 root:root /usr/bin/mount
+4754 root:messagebus /usr/lib/dbus-1.0/dbus-daemon-launch-helper
+4755 root:root /usr/lib/openssh/ssh-keysign
+4755 root:root /usr/lib/polkit-1/polkit-agent-helper-1
+
+$ getcap -r / 2>/dev/null; echo "(fin getcap)"
+(fin getcap)
+

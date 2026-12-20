@@ -1,0 +1,71 @@
+$ uptime -s   # après redémarrage
+2026-12-20 16:22:08
+
+== 1. Socle : volume chiffré, services, profils
+  [OK] volume /srv/qs-archives = mapping LUKS qs_archives
+  [OK] qs-depot actif
+  [OK] qs-archive actif
+  [OK] qs-depot activé au démarrage
+  [OK] qs-archive activé au démarrage
+  [OK] qs-depot tourne sous qs-depot
+  [OK] qs-archive tourne sous qs-archive
+  [OK] profil AppArmor qs-depot appliqué (enforce)
+  [OK] profil AppArmor qs-archive appliqué (enforce)
+  [OK] aucune capability effective (dépôt)
+  [OK] NoNewPrivs actif (dépôt)
+  [OK] ancien compte partagé qs-collecte supprimé
+  [OK] qs-archive n'est pas membre de qs-analystes (inutile grâce au setgid)
+== 2. Parcours nominal : dépôt -> archivage -> vérification -> export
+  [OK] GET /health
+  [OK] dépôt 201, numéro P-20261220T162236Z-adc0bf49adf39389, SHA-256 identique
+  [OK] manifeste archivé en moins de 20 s
+  [OK] analyste : verifier
+  [OK] analyste : exporter dans son répertoire personnel
+  [OK] export identique à l'original (SHA-256)
+  [OK] journal du dépôt contient le numéro
+  [OK] journal de l'archivage contient le numéro
+  [OK] événement Audit de création dans les archives (clé qs_archive)
+  [OK] objet archivé présent : objets/…/6a58b8ebda27aa90cfdafe8b8edb6e4006206635ccb0c27b518bee0ce521a7cb
+== 3. Le dépôt ne peut ni modifier ni supprimer un original archivé
+  [OK] DAC : qs-depot ne peut pas lire l'objet
+  [OK] DAC : qs-depot ne peut pas supprimer l'objet
+  [OK] DAC : qs-depot ne peut pas créer de manifeste
+  [OK] systemd : archives invisibles dans le namespace du dépôt
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas écrire
+  [OK] AppArmor : même root, sous le profil qs-depot, ne peut pas supprimer
+  [OK] l'objet est toujours intègre après ces tentatives
+== 4. Autres refus attendus
+  [OK] analyste : modification directe d'un original
+  [OK] analyste : export hors de son répertoire (garde-fou AppArmor de qs-analyst)
+  [OK] compte quelconque (nobody) : lecture des archives
+  [OK] qs-depot : pas de shell de connexion
+  [OK] worker sans réseau (seule l'interface lo)
+  [OK] dépôt : /etc en lecture seule dans son namespace (ProtectSystem, même root)
+  [OK] dépôt : écoute réseau hors 127.0.0.1
+== 5. sudo : trois groupes d'administration
+  [OK] exploitation (exploit1) : restart qs-depot autorisé
+  [OK] exploitation : autre service refusé
+  [OK] exploitation : journalctl avec pager refusé
+  [OK] exploitation : shell root refusé
+  [OK] exploitation : sauvegarde autorisée
+  [OK] exploitation : sauvegarde vers une autre destination refusée
+  [OK] exploitation : contrôle AIDE refusé (réservé à qs-securite)
+  [OK] sécurité (secu1) : contrôle AIDE autorisé
+  [OK] sécurité : recherche Audit des lectures de pièces autorisée
+  [OK] sécurité : relecture des sessions des administrateurs autorisée
+  [OK] sécurité : redémarrage d'un service refusé
+  [OK] sécurité : shell root refusé
+  [OK] analyste : aucune commande sudo
+  [OK] sysadmin (gatta) : root complet par qs-sysadmins, session enregistrée (log_output)
+  [OK] groupe sudo vide : le root complet passe uniquement par qs-sysadmins
+  [OK] règles sudo syntaxiquement valides
+  [OK] aucune règle NOPASSWD active (sudo sans mot de passe)
+== 6. Noyau, intégrité, journaux
+  [OK] sysctl : les 30 réglages de 90-qs-durcissement.conf sont en vigueur
+  [OK] AIDE : aucun écart sur les composants
+  [OK] vérification SHA-256 de toutes les pièces
+  [OK] journald : persistant, rétention 1 an, plafond 500M (90-qs.conf)
+  [OK] règles Audit des archives chargées
+  [OK] fichier clé LUKS root:root 0400
+
+Bilan : 60 OK, 0 KO

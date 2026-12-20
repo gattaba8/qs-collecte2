@@ -1,0 +1,49 @@
+$ nsenter -t 1637 -m -- findmnt -o TARGET,SOURCE,OPTIONS | grep -E "TARGET|qs-"
+TARGET                                                             SOURCE                                                                                           OPTIONS
+│ ├─/run/systemd/incoming                                          tmpfs[/systemd/propagate/qs-depot.service]                                                       ro,nosuid,nodev,noexec,relatime,size=201488k,mode=755,inode64
+│ │ └─/sys/fs/cgroup/system.slice/qs-depot.service/memory.pressure cgroup2[/system.slice/qs-depot.service/memory.pressure]                                          rw,nosuid,nodev,noexec,relatime,nsdelegate,memory_recursiveprot
+├─/var/tmp                                                         /dev/vda1[/var/tmp/systemd-private-4234302a0f4842c1b8c221f3f255be02-qs-depot.service-qjLy96/tmp] rw,nosuid,relatime,discard,errors=remount-ro
+│ └─/tmp                                                           tmpfs[/systemd-private-4234302a0f4842c1b8c221f3f255be02-qs-depot.service-DysDMH/tmp]             rw,nosuid,nodev,nr_inodes=1048576,inode64
+├─/srv/qs-archives                                                 /dev/mapper/qs_archives                                                                          ro,nosuid,nodev,noexec,relatime
+│ ├─/srv/qs-archives/qs-collecte                                   tmpfs[/systemd/inaccessible/dir]                                                                 ro,nosuid,nodev,noexec,relatime,size=201488k,mode=755,inode64
+│ ├─/srv/qs-archives/quarantaine                                   tmpfs[/systemd/inaccessible/dir]                                                                 ro,nosuid,nodev,noexec,relatime,size=201488k,mode=755,inode64
+│ ├─/srv/qs-archives/sauvegardes                                   tmpfs[/systemd/inaccessible/dir]                                                                 ro,nosuid,nodev,noexec,relatime,size=201488k,mode=755,inode64
+│ └─/srv/qs-archives/spool                                         /dev/mapper/qs_archives[/spool]                                                                  rw,nosuid,nodev,noexec,relatime
+
+$ nsenter -t 1637 -m -- ls /srv/qs-archives/qs-collecte/archive/dossiers 2>&1 | head -3
+ls: cannot access '/srv/qs-archives/qs-collecte/archive/dossiers': No such file or directory
+
+$ setpriv --reuid=qs-depot --regid=$(id -g qs-depot) --init-groups touch /srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json && echo "RÉSULTAT : le compte du dépôt (qs-depot) PEUT créer un manifeste" || echo "RÉSULTAT : le compte du dépôt (qs-depot) ne peut PAS créer de manifeste"
+touch: cannot touch '/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json': Permission denied
+RÉSULTAT : le compte du dépôt (qs-depot) ne peut PAS créer de manifeste
+
+$ setpriv --reuid=qs-depot --regid=$(id -g qs-depot) --init-groups sh -c 'test -w /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10' && echo "RÉSULTAT : le compte du dépôt PEUT modifier l'original /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10" || echo "RÉSULTAT : le compte du dépôt ne peut PAS modifier /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10"
+RÉSULTAT : le compte du dépôt ne peut PAS modifier /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+
+$ aa-exec -p qs-depot -- python3 -c "open('/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json','w')"
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    open('/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json','w')
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json'
+
+$ aa-exec -p qs-depot -- rm -f /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+rm: cannot remove '/srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10': Permission denied
+
+$ ls -l /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10; sha256sum /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10   # attendu : 6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+-rw-r----- 1 qs-archive qs-analystes 56 Dec 20 16:23 /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10  /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+
+$ setpriv --reuid=qs-archive --regid=qs-archive --init-groups aa-exec -p qs-depot -- touch /srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json
+touch: cannot touch '/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json': Permission denied
+
+$ grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep 'profile="qs-depot"' | grep '/srv/qs-archives/' | tail -4
+type=AVC msg=audit(1797783787.133:694): apparmor="DENIED" operation="mknod" class="file" profile="qs-depot" name="/srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json" pid=1798 comm="touch" requested_mask="c" denied_mask="c" fsuid=106 ouid=106FSUID="qs-archive" OUID="qs-archive"
+
+$ grep 'apparmor="DENIED"' /var/log/audit/audit.log | grep 'profile="qs-depot"' | grep 'operation="capable"' | tail -2
+type=AVC msg=audit(1797783758.006:252): apparmor="DENIED" operation="capable" class="cap" profile="qs-depot" pid=1141 comm="python3" capability=2  capname="dac_read_search"
+type=AVC msg=audit(1797783758.006:252): apparmor="DENIED" operation="capable" class="cap" profile="qs-depot" pid=1141 comm="python3" capability=1  capname="dac_override"
+
+$ ls /srv/qs-archives/qs-collecte/archive/dossiers | grep -c faux || true
+0
+

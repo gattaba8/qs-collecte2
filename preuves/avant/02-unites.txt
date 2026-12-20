@@ -1,0 +1,63 @@
+$ systemctl cat qs-depot.service qs-archive.service
+# /etc/systemd/system/qs-depot.service
+# Managed by qs-collecte/install.sh
+[Unit]
+Description=QS Collecte - service local de dépôt
+After=local-fs.target
+RequiresMountsFor=/srv/qs-archives
+
+[Service]
+Type=simple
+User=qs-collecte
+Group=qs-collecte
+EnvironmentFile=/etc/default/qs-collecte
+ExecStartPre=/usr/bin/python3 /opt/qs-collecte/app/controle_demarrage.py
+ExecStart=/usr/bin/python3 /opt/qs-collecte/app/depot.py
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/spool/qs-collecte /srv/qs-archives/qs-collecte/archive
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+LockPersonality=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target
+
+# /etc/systemd/system/qs-archive.service
+# Managed by qs-collecte/install.sh
+[Unit]
+Description=QS Collecte - service d'archivage
+After=local-fs.target
+RequiresMountsFor=/srv/qs-archives
+
+[Service]
+Type=simple
+User=qs-collecte
+Group=qs-collecte
+EnvironmentFile=/etc/default/qs-collecte
+ExecStartPre=/usr/bin/python3 /opt/qs-collecte/app/controle_demarrage.py
+ExecStart=/usr/bin/python3 /opt/qs-collecte/app/archive.py
+Restart=on-failure
+RestartSec=2s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/spool/qs-collecte /srv/qs-archives/qs-collecte/archive
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target
+

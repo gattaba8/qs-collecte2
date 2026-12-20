@@ -1,0 +1,10 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+[Unit]
+Description=QS Collecte - contrôle AIDE quotidien
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

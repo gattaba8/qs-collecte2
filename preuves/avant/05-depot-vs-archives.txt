@@ -1,0 +1,19 @@
+$ nsenter -t 21127 -m -- findmnt -o TARGET,SOURCE,OPTIONS | grep -E "TARGET|qs-"
+TARGET                                 SOURCE                                                                                           OPTIONS
+│ ├─/run/systemd/incoming              tmpfs[/systemd/propagate/qs-depot.service]                                                       ro,nosuid,nodev,noexec,relatime,size=201488k,mode=755,inode64
+├─/srv/qs-archives/qs-collecte/archive /dev/vda1[/srv/qs-archives/qs-collecte/archive]                                                  rw,nosuid,relatime,discard,errors=remount-ro
+├─/var/spool/qs-collecte               /dev/vda1[/var/spool/qs-collecte]                                                                rw,nosuid,relatime,discard,errors=remount-ro
+├─/var/tmp                             /dev/vda1[/var/tmp/systemd-private-703b9a76e7674fea8e3c6944989c04b7-qs-depot.service-o2ygWG/tmp] rw,nosuid,relatime,discard,errors=remount-ro
+│ └─/tmp                               tmpfs[/systemd-private-703b9a76e7674fea8e3c6944989c04b7-qs-depot.service-aepXcG/tmp]             rw,nosuid,nodev,nr_inodes=1048576,inode64
+
+$ nsenter -t 21127 -m -- ls /srv/qs-archives/qs-collecte/archive/dossiers 2>&1 | head -3
+P-20261220T170951Z-a4254df3d0c39888.json
+P-20261220T170952Z-e9d6408a4afe257b.json
+P-20261220T170956Z-236b82f9dcf3fff0.json
+
+$ setpriv --reuid=qs-collecte --regid=$(id -g qs-collecte) --init-groups touch /srv/qs-archives/qs-collecte/archive/dossiers/P-faux.json && echo "RÉSULTAT : le compte du dépôt (qs-collecte) PEUT créer un manifeste" || echo "RÉSULTAT : le compte du dépôt (qs-collecte) ne peut PAS créer de manifeste"
+RÉSULTAT : le compte du dépôt (qs-collecte) PEUT créer un manifeste
+
+$ setpriv --reuid=qs-collecte --regid=$(id -g qs-collecte) --init-groups sh -c 'test -w /srv/qs-archives/qs-collecte/archive/objets/f7/f7d124c2686755debf4266fbc6d3511ae284e0d848048b1b4fcee5f571d4f767' && echo "RÉSULTAT : le compte du dépôt PEUT modifier l'original /srv/qs-archives/qs-collecte/archive/objets/f7/f7d124c2686755debf4266fbc6d3511ae284e0d848048b1b4fcee5f571d4f767" || echo "RÉSULTAT : le compte du dépôt ne peut PAS modifier /srv/qs-archives/qs-collecte/archive/objets/f7/f7d124c2686755debf4266fbc6d3511ae284e0d848048b1b4fcee5f571d4f767"
+RÉSULTAT : le compte du dépôt PEUT modifier l'original /srv/qs-archives/qs-collecte/archive/objets/f7/f7d124c2686755debf4266fbc6d3511ae284e0d848048b1b4fcee5f571d4f767
+

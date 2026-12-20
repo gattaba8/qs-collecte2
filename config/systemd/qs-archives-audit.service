@@ -1,0 +1,20 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+[Unit]
+Description=QS Collecte - règles Audit sur le volume d'archives
+Requires=auditd.service
+After=auditd.service
+# Before= ordonne seulement : c'est Requires= dans qs-archive.service qui impose ces règles.
+Before=qs-depot.service qs-archive.service
+RequiresMountsFor=/srv/qs-archives
+
+[Service]
+Type=oneshot
+# Rejouable : retire d'abord ces règles si elles sont chargées (sinon « Rule exists »).
+# Le « - » ignore l'échec quand elles ne le sont pas ; « $$ » transmet un « $ » au shell.
+# augenrules --load efface ces règles : deploy.sh relance donc ce service.
+ExecStartPre=-/bin/sh -c 'sed -n "s/^-a /-d /p" /etc/audit/qs-archives.rules | while read -r r; do /usr/sbin/auditctl $$r; done'
+ExecStart=/usr/sbin/auditctl -R /etc/audit/qs-archives.rules
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

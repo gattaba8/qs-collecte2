@@ -1,0 +1,32 @@
+$ journalctl --header 2>/dev/null | grep -m1 "File path" ; ls -d /var/log/journal/* 2>/dev/null || echo "(journal volatil)"
+File path: /var/log/journal/8ef72d041f114cdc8aefa895efc76583/system@00066313c56ca9fe-f4e5f259251212b7.journal~
+/var/log/journal/8ef72d041f114cdc8aefa895efc76583
+
+$ journalctl -u qs-depot -u qs-archive --no-pager -n 12 -o short-iso
+2026-12-20T17:09:46+00:00 qs-collecte systemd[1]: Starting qs-archive.service - QS Collecte - service d'archivage...
+2026-12-20T17:09:46+00:00 qs-collecte systemd[1]: Started qs-archive.service - QS Collecte - service d'archivage.
+2026-12-20T17:09:46+00:00 qs-collecte systemd[1]: Starting qs-depot.service - QS Collecte - service local de dépôt...
+2026-12-20T17:09:46+00:00 qs-collecte systemd[1]: Started qs-depot.service - QS Collecte - service local de dépôt.
+2026-12-20T17:09:46+00:00 qs-collecte python3[21127]: Dépôt disponible sur http://127.0.0.1:8080
+2026-12-20T17:09:51+00:00 qs-collecte python3[21127]: depot: "POST /pieces HTTP/1.1" 201 -
+2026-12-20T17:09:52+00:00 qs-collecte python3[21127]: depot: "POST /pieces HTTP/1.1" 201 -
+2026-12-20T17:09:56+00:00 qs-collecte python3[21127]: depot: "GET /health HTTP/1.1" 200 -
+2026-12-20T17:09:56+00:00 qs-collecte python3[21127]: depot: "POST /pieces HTTP/1.1" 201 -
+
+$ auditctl -l
+No rules
+
+$ systemctl list-timers --all --no-pager | grep -E "qs-|NEXT" || echo "(aucun timer qs)"
+NEXT                            LEFT LAST                              PASSED UNIT                         ACTIVATES
+
+$ ls -l /var/lib/aide/ 2>/dev/null || echo "(pas de base AIDE)"
+total 0
+
+$ cat /usr/local/bin/qs-analyst
+#!/bin/sh
+# Managed by qs-collecte/install.sh
+set -eu
+: "${QS_ARCHIVE:=/srv/qs-archives/qs-collecte/archive}"
+export QS_ARCHIVE
+exec /usr/bin/python3 /opt/qs-collecte/app/analyst.py "$@"
+

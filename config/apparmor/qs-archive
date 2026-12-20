@@ -1,0 +1,38 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+abi <abi/4.0>,
+include <tunables/global>
+
+# Attaché par systemd (AppArmorProfile=qs-archive).
+profile qs-archive flags=(enforce, attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/python>
+
+  /usr/bin/python3.* mr,
+  /opt/qs-collecte/ r,
+  /opt/qs-collecte/.qs-collecte-managed r,
+  /opt/qs-collecte/app/ r,
+  /opt/qs-collecte/app/*.py r,
+
+  /srv/qs-archives/spool/ r,
+  /srv/qs-archives/spool/.qs-collecte-managed r,
+  /srv/qs-archives/spool/temporaire/.verrou-archive rwk,
+  /srv/qs-archives/spool/{attente,traitement,rejets}/ r,
+  /srv/qs-archives/spool/{attente,traitement,rejets}/P-*.json rw,
+
+  /srv/qs-archives/qs-collecte/ r,
+  /srv/qs-archives/qs-collecte/.qs-collecte-managed r,
+  /srv/qs-archives/qs-collecte/archive/ r,
+  /srv/qs-archives/qs-collecte/archive/{objets,dossiers}/ r,
+  # Publication atomique : écriture dans un .tmp, puis lien vers le nom définitif.
+  /srv/qs-archives/qs-collecte/archive/objets/[0-9a-f][0-9a-f]/ rw,
+  /srv/qs-archives/qs-collecte/archive/objets/[0-9a-f][0-9a-f]/.*.tmp rw,
+  /srv/qs-archives/qs-collecte/archive/objets/[0-9a-f][0-9a-f]/[0-9a-f]* rwl -> /srv/qs-archives/qs-collecte/archive/objets/[0-9a-f][0-9a-f]/.*.tmp,
+  /srv/qs-archives/qs-collecte/archive/dossiers/.*.tmp rw,
+  /srv/qs-archives/qs-collecte/archive/dossiers/P-*.json rwl -> /srv/qs-archives/qs-collecte/archive/dossiers/.*.tmp,
+
+  # L'abstraction nameservice autorise le réseau : refus explicite
+  # (le blocage principal reste PrivateNetwork=yes dans l'unité).
+  deny network inet,
+  deny network inet6,
+}

@@ -1,0 +1,26 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+abi <abi/4.0>,
+include <tunables/global>
+
+# Attaché par chemin au wrapper /usr/local/bin/qs-analyst : s'applique à tout compte, root compris.
+profile qs-analyst /usr/local/bin/qs-analyst flags=(enforce, attach_disconnected) {
+  include <abstractions/base>
+  include <abstractions/python>
+  include <abstractions/consoles>
+  include <abstractions/nameservice>
+
+  /usr/local/bin/qs-analyst r,
+  /usr/bin/dash ixr,
+  /usr/bin/python3.* ixr,
+  /opt/qs-collecte/app/ r,
+  /opt/qs-collecte/app/*.py r,
+
+  # Archives : lecture seule, quels que soient les droits Unix.
+  /srv/qs-archives/qs-collecte/archive/ r,
+  /srv/qs-archives/qs-collecte/archive/** r,
+  audit deny /srv/qs-archives/** wl,
+
+  # Export : uniquement dans le répertoire personnel de l'analyste.
+  owner @{HOME}/ r,
+  owner @{HOME}/** rw,
+}

@@ -1,0 +1,10 @@
+*.key
+*-header.img
+sauvegardes/
+*.tar.gz
+*.tar.gz.part
+*.inventaire.txt
+*.sha256
+*mot-de-passe*
+__pycache__/
+.DS_Store

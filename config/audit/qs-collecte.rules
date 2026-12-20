@@ -1,0 +1,23 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# Composants du service : toute modification est tracée (clés qs_*).
+-a always,exit -F dir=/opt/qs-collecte -F perm=wa -F key=qs_code
+-a always,exit -F path=/usr/local/bin/qs-analyst -F perm=wa -F key=qs_code
+-a always,exit -F path=/usr/local/sbin/qs-verif-archives -F perm=wa -F key=qs_code
+-a always,exit -F path=/usr/local/sbin/qs-sauvegarde -F perm=wa -F key=qs_code
+-a always,exit -F path=/etc/default/qs-collecte -F perm=wa -F key=qs_conf
+# Le dossier entier : couvre aussi les fichiers d'override créés par « systemctl edit ».
+-a always,exit -F dir=/etc/systemd/system -F perm=wa -F key=qs_conf
+-a always,exit -F dir=/etc/apparmor.d -F perm=wa -F key=qs_mac
+-a always,exit -F path=/etc/sudoers -F perm=wa -F key=qs_sudo
+-a always,exit -F dir=/etc/sudoers.d -F perm=wa -F key=qs_sudo
+-a always,exit -F path=/etc/crypttab -F perm=wa -F key=qs_luks
+-a always,exit -F path=/etc/fstab -F perm=wa -F key=qs_luks
+# perm=r en plus : même une simple lecture du fichier clé est tracée.
+-a always,exit -F dir=/etc/cryptsetup-keys.d -F perm=rwa -F key=qs_luks
+-a always,exit -F dir=/etc/sysctl.d -F perm=wa -F key=qs_noyau
+# Les outils de contrôle eux-mêmes.
+-a always,exit -F dir=/etc/audit -F perm=wa -F key=qs_controle
+-a always,exit -F dir=/etc/aide -F perm=wa -F key=qs_controle
+-a always,exit -F dir=/var/lib/aide -F perm=wa -F key=qs_controle
+-a always,exit -F path=/etc/group -F perm=wa -F key=qs_comptes
+-a always,exit -F path=/etc/passwd -F perm=wa -F key=qs_comptes

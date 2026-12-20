@@ -1,0 +1,8 @@
+$ aa-status | grep -E "profiles are|qs-" || echo "(aucun profil qs)"
+106 profiles are loaded.
+7 profiles are in enforce mode.
+23 profiles are in complain mode.
+0 profiles are in prompt mode.
+0 profiles are in kill mode.
+76 profiles are in unconfined mode.
+

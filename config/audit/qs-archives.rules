@@ -1,0 +1,6 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# Chargé après le montage du volume chiffré par qs-archives-audit.service, pas par augenrules.
+# Toute écriture ou modification d'attribut dans les archives.
+-a always,exit -F dir=/srv/qs-archives/qs-collecte/archive -F perm=wa -F key=qs_archive
+# Toute lecture d'un original par un humain (auid : compte de connexion d'origine, conservé après sudo).
+-a always,exit -F dir=/srv/qs-archives/qs-collecte/archive/objets -F perm=r -F auid>=1000 -F auid!=unset -F key=qs_lecture

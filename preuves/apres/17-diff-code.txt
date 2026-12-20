@@ -1,0 +1,226 @@
+$ cd /home/gatta && diff -ru -x __pycache__ livre/QS-Collecte/app qs-collecte2/app
+Only in livre/QS-Collecte/app: README.md
+diff -ru -x __pycache__ livre/QS-Collecte/app/archivage.py qs-collecte2/app/archivage.py
+--- livre/QS-Collecte/app/archivage.py	2026-12-01 00:00:00.000000000 +0000
++++ qs-collecte2/app/archivage.py	2026-12-20 16:15:03.034660117 +0000
+@@ -77,9 +77,9 @@
+ 
+ def _publier_sans_ecraser(destination: Path, contenu: bytes) -> bool:
+     """Publie par lien atomique. Retourne False si la destination existe."""
+-    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
++    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
+     temporaire = destination.parent / f".{destination.name}.{secrets.token_hex(8)}.tmp"
+-    descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++    descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+     try:
+         with os.fdopen(descripteur, "wb", closefd=True) as fichier:
+             fichier.write(contenu)
+@@ -168,16 +168,19 @@
+         def traiter(chemin: Path) -> None:
+             try:
+                 _archiver(chemin, archive, taille_enveloppe_max)
+-            except EnveloppeInvalide:
++            except EnveloppeInvalide as exc:
+                 _deplacer_rejet(chemin, spool)
+                 bilan["rejets"] += 1
+-            except OSError:
++                print(f"archive: {chemin.stem} rejetee ({exc})", flush=True)
++            except OSError as exc:
+                 _remettre_en_attente(chemin, spool)
+                 bilan["echecs"] += 1
++                print(f"archive: {chemin.stem} echec temporaire ({exc})", flush=True)
+             else:
+                 chemin.unlink()
+                 synchroniser_repertoire(chemin.parent)
+                 bilan["archives"] += 1
++                print(f"archive: {chemin.stem} archivee", flush=True)
+ 
+         # Les reliquats d'un arrêt brutal sont résolus avant toute nouvelle
+         # revendication, afin de ne jamais écraser un fichier homonyme.
+diff -ru -x __pycache__ livre/QS-Collecte/app/collecte.py qs-collecte2/app/collecte.py
+--- livre/QS-Collecte/app/collecte.py	2026-12-01 00:00:00.000000000 +0000
++++ qs-collecte2/app/collecte.py	2026-12-20 16:15:03.034660117 +0000
+@@ -64,7 +64,7 @@
+     recus = 0
+     reste_base64 = b""
+ 
+-    descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
++    descripteur = os.open(temporaire, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640)
+     try:
+         with os.fdopen(descripteur, "wb", closefd=True) as fichier:
+             _ecrire_tout(fichier, b'{"schema":"' + SCHEMA.encode("ascii") + b'","contenu_base64":"')
+diff -ru -x __pycache__ livre/QS-Collecte/app/controle_demarrage.py qs-collecte2/app/controle_demarrage.py
+--- livre/QS-Collecte/app/controle_demarrage.py	2026-12-01 00:00:00.000000000 +0000
++++ qs-collecte2/app/controle_demarrage.py	2026-12-20 16:15:03.034660117 +0000
+@@ -104,12 +104,23 @@
+     archive: Path,
+     application: Path,
+     *,
+-    uid_service: int,
+-    gid_service: int,
++    uid_depot: int,
++    uid_archive: int,
++    gid_spool: int,
++    gid_archive: int,
++    gid_analystes: int,
+     uid_root: int = 0,
+     gid_root: int = 0,
++    role: str = "archive",
+     verifier_parents: bool = True,
+ ) -> None:
++    """Vérifie la politique de droits durcie.
++
++    role="depot"   : spool et code seulement (le dépôt n'a aucun accès aux archives) ;
++    role="archive" : spool, archives et code.
++    """
++    if role not in ("depot", "archive"):
++        raise ControleInvalide(f"rôle inconnu: {role}")
+     spool = Path(spool)
+     archive = Path(archive)
+     application = Path(application)
+@@ -117,21 +128,26 @@
+     if archive.name != "archive":
+         raise ControleInvalide(f"racine d'archive inattendue: {archive}")
+ 
++    # Spool : partagé entre dépôt (écrit) et archivage (consomme) via le groupe qs-spool.
+     if verifier_parents:
+         _parents_fiables(spool.parent)
+-    _repertoire(spool, proprietaire=uid_root, groupe=gid_service, mode=0o750)
++    _repertoire(spool, proprietaire=uid_root, groupe=gid_spool, mode=0o750)
+     _marqueur(spool, uid_root=uid_root)
+-    for nom in ("attente", "traitement", "rejets", "temporaire"):
+-        _repertoire(spool / nom, proprietaire=uid_service, groupe=gid_service, mode=0o700)
+-
+-    racine_archive = archive.parent
+-    if verifier_parents:
+-        _parents_fiables(racine_archive.parent)
+-    _repertoire(racine_archive, proprietaire=uid_root, groupe=gid_root, mode=0o755)
+-    _marqueur(racine_archive, uid_root=uid_root)
+-    _repertoire(archive, proprietaire=uid_root, groupe=gid_service, mode=0o750)
+-    for nom in ("objets", "dossiers"):
+-        _repertoire(archive / nom, proprietaire=uid_service, groupe=gid_service, mode=0o700)
++    _repertoire(spool / "temporaire", proprietaire=uid_depot, groupe=gid_spool, mode=0o2710)
++    _repertoire(spool / "attente", proprietaire=uid_depot, groupe=gid_spool, mode=0o2770)
++    for nom in ("traitement", "rejets"):
++        _repertoire(spool / nom, proprietaire=uid_archive, groupe=gid_archive, mode=0o700)
++
++    # Archives : écrites par qs-archive seul, lisibles par le groupe qs-analystes.
++    if role == "archive":
++        racine_archive = archive.parent
++        if verifier_parents:
++            _parents_fiables(racine_archive.parent)
++        _repertoire(racine_archive, proprietaire=uid_root, groupe=gid_root, mode=0o755)
++        _marqueur(racine_archive, uid_root=uid_root)
++        _repertoire(archive, proprietaire=uid_archive, groupe=gid_analystes, mode=0o2750)
++        for nom in ("objets", "dossiers"):
++            _repertoire(archive / nom, proprietaire=uid_archive, groupe=gid_analystes, mode=0o2750)
+ 
+     _repertoire(application, proprietaire=uid_root, groupe=gid_root, mode=0o755)
+     if verifier_parents:
+@@ -142,20 +158,22 @@
+ 
+ 
+ def main() -> int:
+-    if len(sys.argv) != 1:
+-        print(f"Usage: {sys.argv[0]}", file=sys.stderr)
++    if len(sys.argv) != 2 or sys.argv[1] not in ("depot", "archive"):
++        print(f"Usage: {sys.argv[0]} depot|archive", file=sys.stderr)
+         return 2
+     try:
+-        compte = pwd.getpwnam("qs-collecte")
+-        groupe = grp.getgrnam("qs-collecte")
+         spool = Path(os.environ["QS_SPOOL"])
+         archive = Path(os.environ["QS_ARCHIVE"])
+         verifier_installation(
+             spool,
+             archive,
+             Path(__file__).parent,
+-            uid_service=compte.pw_uid,
+-            gid_service=groupe.gr_gid,
++            uid_depot=pwd.getpwnam("qs-depot").pw_uid,
++            uid_archive=pwd.getpwnam("qs-archive").pw_uid,
++            gid_spool=grp.getgrnam("qs-spool").gr_gid,
++            gid_archive=grp.getgrnam("qs-archive").gr_gid,
++            gid_analystes=grp.getgrnam("qs-analystes").gr_gid,
++            role=sys.argv[1],
+         )
+     except (ControleInvalide, KeyError, OSError, UnicodeError) as exc:
+         print(f"Contrôle de démarrage refusé: {exc}", file=sys.stderr)
+diff -ru -x __pycache__ livre/QS-Collecte/app/depot.py qs-collecte2/app/depot.py
+--- livre/QS-Collecte/app/depot.py	2026-12-01 00:00:00.000000000 +0000
++++ qs-collecte2/app/depot.py	2026-12-20 16:15:03.034660117 +0000
+@@ -147,6 +147,9 @@
+             except OSError:
+                 self._json(503, {"erreur": "stockage_indisponible"})
+             else:
++                sys.stderr.write(
++                    f"depot: recu {resultat['numero']} sha256={resultat['sha256']}\n"
++                )
+                 self._json(201, resultat)
+ 
+         def do_PUT(self):
+diff -ru -x __pycache__ livre/QS-Collecte/app/tests/test_controle_demarrage.py qs-collecte2/app/tests/test_controle_demarrage.py
+--- livre/QS-Collecte/app/tests/test_controle_demarrage.py	2026-12-01 00:00:00.000000000 +0000
++++ qs-collecte2/app/tests/test_controle_demarrage.py	2026-12-20 16:15:03.034660117 +0000
+@@ -25,14 +25,16 @@
+ 
+         self._mkdir(self.spool, 0o750)
+         self._marker(self.spool)
+-        for name in ("attente", "traitement", "rejets", "temporaire"):
++        self._mkdir(self.spool / "temporaire", 0o2710)
++        self._mkdir(self.spool / "attente", 0o2770)
++        for name in ("traitement", "rejets"):
+             self._mkdir(self.spool / name, 0o700)
+ 
+         self._mkdir(self.archive_root, 0o755)
+         self._marker(self.archive_root)
+-        self._mkdir(self.archive, 0o750)
++        self._mkdir(self.archive, 0o2750)
+         for name in ("objets", "dossiers"):
+-            self._mkdir(self.archive / name, 0o700)
++            self._mkdir(self.archive / name, 0o2750)
+ 
+         self._mkdir(self.install, 0o755)
+         self._marker(self.install)
+@@ -58,8 +60,11 @@
+             self.spool,
+             self.archive,
+             self.app,
+-            uid_service=self.uid,
+-            gid_service=self.gid,
++            uid_depot=self.uid,
++            uid_archive=self.uid,
++            gid_spool=self.gid,
++            gid_archive=self.gid,
++            gid_analystes=self.gid,
+             uid_root=self.uid,
+             gid_root=self.gid,
+             verifier_parents=False,
+@@ -76,7 +81,7 @@
+             self.verifier()
+ 
+     def test_permissions_trop_larges_refusees(self):
+-        (self.spool / "attente").chmod(0o770)
++        (self.spool / "traitement").chmod(0o770)
+         with self.assertRaisesRegex(ControleInvalide, "permissions inattendues"):
+             self.verifier()
+ 
+@@ -87,6 +92,18 @@
+         with self.assertRaisesRegex(ControleInvalide, "marqueur de gestion invalide"):
+             self.verifier()
+ 
++    def test_role_depot_ignore_les_archives(self):
++        # Le dépôt ne peut pas traverser les archives : son contrôle ne doit pas y aller.
++        (self.archive / "objets").chmod(0o700)
++        verifier_installation(
++            self.spool, self.archive, self.app,
++            uid_depot=self.uid, uid_archive=self.uid, gid_spool=self.gid,
++            gid_archive=self.gid, gid_analystes=self.gid,
++            uid_root=self.uid, gid_root=self.gid, role="depot", verifier_parents=False,
++        )
++        with self.assertRaisesRegex(ControleInvalide, "permissions inattendues"):
++            self.verifier()
++
+     def test_source_modifiable_refusee(self):
+         (self.app / "depot.py").chmod(0o664)
+         with self.assertRaisesRegex(ControleInvalide, "modifiable par groupe/autres"):

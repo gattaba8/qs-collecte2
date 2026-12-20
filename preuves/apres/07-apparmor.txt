@@ -1,0 +1,13 @@
+$ aa-status | grep -E "profiles are|qs-" || echo "(aucun profil qs)"
+109 profiles are loaded.
+10 profiles are in enforce mode.
+   qs-analyst
+   qs-archive
+   qs-depot
+23 profiles are in complain mode.
+0 profiles are in prompt mode.
+0 profiles are in kill mode.
+76 profiles are in unconfined mode.
+   /usr/bin/python3.13 (1636) qs-archive
+   /usr/bin/python3.13 (1637) qs-depot
+

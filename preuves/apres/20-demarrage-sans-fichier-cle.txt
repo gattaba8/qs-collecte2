@@ -1,0 +1,46 @@
+# Simulation : fichier clé LUKS absent (clé perdue, ou disque des archives seul). Attendu : le serveur démarre (nofail), le volume reste fermé, les services QS restent arrêtés.
+
+$ mv /etc/cryptsetup-keys.d/qs_archives.key /root/cle-mise-de-cote.key && systemctl reboot
+
+$ uptime -s; systemctl is-system-running
+2026-12-20 17:14:11
+starting
+
+$ systemctl is-active systemd-cryptsetup@qs_archives.service qs-archives-audit.service qs-archive.service qs-depot.service
+activating
+inactive
+inactive
+inactive
+
+$ findmnt /srv/qs-archives || echo "(volume non monté)"
+(volume non monté)
+
+$ ss -ltnH "sport = :8080" | grep -q . && echo "port 8080 ouvert" || echo "port 8080 fermé : aucun dépôt possible"
+port 8080 fermé : aucun dépôt possible
+
+$ systemctl --failed --no-legend --no-pager
+
+$ systemctl is-active ssh.service; systemctl list-jobs --no-legend --no-pager   # « starting » : le volume attend sa phrase de secours (console), les services QS attendent le volume
+active
+16  multi-user.target                           start waiting
+95  srv-qs\x2darchives.mount                    start waiting
+97  systemd-fsck@dev-mapper-qs_archives.service start waiting
+139 cloud-final.service                         start waiting
+69  blockdev@dev-mapper-qs_archives.target      start waiting
+173 qs-archive.service                          start waiting
+154 qs-archives-audit.service                   start waiting
+96  dev-mapper-qs_archives.device               start running
+138 cloud-init.target                           start waiting
+15  graphical.target                            start waiting
+167 qs-depot.service                            start waiting
+66  systemd-cryptsetup@qs_archives.service      start running
+
+$ mv /root/cle-mise-de-cote.key /etc/cryptsetup-keys.d/qs_archives.key && systemctl reboot   # retour à la normale
+
+$ uptime -s; systemctl is-system-running --wait; systemctl is-active qs-archives-audit.service qs-archive.service qs-depot.service; findmnt -no SOURCE /srv/qs-archives
+2026-12-20 17:15:10
+running
+active
+active
+active
+/dev/mapper/qs_archives

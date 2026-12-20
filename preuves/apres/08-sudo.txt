@@ -1,0 +1,158 @@
+$ ls -l /etc/sudoers.d/; cat /etc/sudoers.d/* 2>/dev/null
+total 8
+-r--r----- 1 root root 1068 Sep 29 14:02 README
+-r--r----- 1 root root 2694 Dec 20 16:22 qs-collecte
+#
+# The default /etc/sudoers file created on installation of the
+# sudo  package now includes the directive:
+# 
+# 	@includedir /etc/sudoers.d
+# 
+# This will cause sudo to read and parse any files in the /etc/sudoers.d 
+# directory that do not end in '~' or contain a '.' character, if it
+# exists. It is not an error if the directory does not exist.
+# 
+# Note also, that because sudoers contents can vary widely, no attempt is 
+# made to add this directive to existing sudoers files on upgrade.  Feel free
+# to add the above directive to the end of your /etc/sudoers file to enable 
+# this functionality for existing installations if you wish!
+# Sudo versions older than 1.9.1 will only support the old syntax
+# #includedir. That means that the sudo versions in Debian bullseye (11)
+# and later will happily accept both @includedir and #includedir.
+#
+# Finally, please note that using the visudo command is the recommended way
+# to update sudoers content, since it protects against many failure modes.
+# See the man page for visudo and sudoers for more information.
+#
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# Vérifier avec : visudo -cf <fichier>. Actions exactes, arguments figés : tout autre argument est refusé.
+# Trois groupes d'administration, du moins au plus privilégié. Aucun ne donne accès au contenu des pièces.
+
+# qs-exploitation : faire tourner le service au quotidien.
+# --no-pager est imposé : un pager (less) permettrait d'ouvrir un shell root.
+Cmnd_Alias QS_EXPLOIT = /usr/bin/systemctl restart qs-depot.service, \
+                        /usr/bin/systemctl restart qs-archive.service, \
+                        /usr/bin/systemctl --no-pager status qs-depot.service qs-archive.service, \
+                        /usr/bin/journalctl --no-pager -u qs-depot.service -u qs-archive.service, \
+                        /usr/bin/journalctl --no-pager -u qs-depot.service -u qs-archive.service --since today
+# "" : aucun argument, la sauvegarde va toujours sur le volume chiffré, dans un dossier réservé à root.
+Cmnd_Alias QS_SAUVEGARDE = /usr/local/sbin/qs-sauvegarde ""
+
+# qs-securite : contrôler l'intégrité et les accès, administrateurs compris, sans rien pouvoir modifier.
+Cmnd_Alias QS_CONTROLE = /usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check, \
+                         /usr/sbin/ausearch -i -k qs_lecture, \
+                         /usr/sbin/ausearch -i -k qs_archive, \
+                         /usr/sbin/ausearch -i -k qs_code, \
+                         /usr/sbin/ausearch -i -k qs_conf, \
+                         /usr/sbin/ausearch -i -k qs_mac, \
+                         /usr/sbin/ausearch -i -k qs_sudo, \
+                         /usr/sbin/ausearch -i -k qs_comptes, \
+                         /usr/sbin/ausearch -i -k qs_luks, \
+                         /usr/bin/grep -F DENIED /var/log/audit/audit.log, \
+                         /usr/bin/journalctl --no-pager -u qs-verif-archives.service -u qs-aide.service, \
+                         /usr/bin/sudoreplay -l, \
+                         /usr/bin/sudoreplay [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]
+
+# noexec : la commande autorisée ne peut pas lancer d'autre programme. !setenv : pas de variable imposée.
+# La sauvegarde lance tar et systemctl : pas de noexec pour elle, d'où l'absence d'argument.
+Defaults!QS_EXPLOIT !setenv, noexec
+Defaults!QS_CONTROLE !setenv, noexec
+Defaults!QS_SAUVEGARDE !setenv
+%qs-exploitation ALL=(root) QS_EXPLOIT, QS_SAUVEGARDE
+%qs-securite ALL=(root) QS_CONTROLE
+
+# qs-sysadmins : administration complète, avec mot de passe. Chaque session est enregistrée (sudoreplay).
+Defaults:%qs-sysadmins log_output
+%qs-sysadmins ALL=(ALL:ALL) ALL
+
+$ sudo -l -U exploit1
+Matching Defaults entries for exploit1 on qs-collecte:
+    env_reset, mail_badpass,
+    secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin,
+    use_pty
+
+Runas and Command-specific defaults for exploit1:
+    Defaults!/usr/bin/systemctl restart qs-depot.service, /usr/bin/systemctl
+    restart qs-archive.service, /usr/bin/systemctl --no-pager status
+    qs-depot.service qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service --since today !setenv, noexec
+    Defaults!/usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check,
+    /usr/sbin/ausearch -i -k qs_lecture, /usr/sbin/ausearch -i -k qs_archive,
+    /usr/sbin/ausearch -i -k qs_code, /usr/sbin/ausearch -i -k qs_conf,
+    /usr/sbin/ausearch -i -k qs_mac, /usr/sbin/ausearch -i -k qs_sudo,
+    /usr/sbin/ausearch -i -k qs_comptes, /usr/sbin/ausearch -i -k qs_luks,
+    /usr/bin/grep -F DENIED /var/log/audit/audit.log, /usr/bin/journalctl
+    --no-pager -u qs-verif-archives.service -u qs-aide.service,
+    /usr/bin/sudoreplay -l, /usr/bin/sudoreplay
+    [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z] !setenv, noexec
+    Defaults!/usr/local/sbin/qs-sauvegarde "" !setenv
+
+User exploit1 may run the following commands on qs-collecte:
+    (root) /usr/bin/systemctl restart qs-depot.service, /usr/bin/systemctl
+        restart qs-archive.service, /usr/bin/systemctl --no-pager status
+        qs-depot.service qs-archive.service, /usr/bin/journalctl --no-pager -u
+        qs-depot.service -u qs-archive.service, /usr/bin/journalctl --no-pager
+        -u qs-depot.service -u qs-archive.service --since today,
+        /usr/local/sbin/qs-sauvegarde ""
+
+$ sudo -l -U secu1
+Matching Defaults entries for secu1 on qs-collecte:
+    env_reset, mail_badpass,
+    secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin,
+    use_pty
+
+Runas and Command-specific defaults for secu1:
+    Defaults!/usr/bin/systemctl restart qs-depot.service, /usr/bin/systemctl
+    restart qs-archive.service, /usr/bin/systemctl --no-pager status
+    qs-depot.service qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service --since today !setenv, noexec
+    Defaults!/usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check,
+    /usr/sbin/ausearch -i -k qs_lecture, /usr/sbin/ausearch -i -k qs_archive,
+    /usr/sbin/ausearch -i -k qs_code, /usr/sbin/ausearch -i -k qs_conf,
+    /usr/sbin/ausearch -i -k qs_mac, /usr/sbin/ausearch -i -k qs_sudo,
+    /usr/sbin/ausearch -i -k qs_comptes, /usr/sbin/ausearch -i -k qs_luks,
+    /usr/bin/grep -F DENIED /var/log/audit/audit.log, /usr/bin/journalctl
+    --no-pager -u qs-verif-archives.service -u qs-aide.service,
+    /usr/bin/sudoreplay -l, /usr/bin/sudoreplay
+    [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z] !setenv, noexec
+    Defaults!/usr/local/sbin/qs-sauvegarde "" !setenv
+
+User secu1 may run the following commands on qs-collecte:
+    (root) /usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check,
+        /usr/sbin/ausearch -i -k qs_lecture, /usr/sbin/ausearch -i -k
+        qs_archive, /usr/sbin/ausearch -i -k qs_code, /usr/sbin/ausearch -i -k
+        qs_conf, /usr/sbin/ausearch -i -k qs_mac, /usr/sbin/ausearch -i -k
+        qs_sudo, /usr/sbin/ausearch -i -k qs_comptes, /usr/sbin/ausearch -i -k
+        qs_luks, /usr/bin/grep -F DENIED /var/log/audit/audit.log,
+        /usr/bin/journalctl --no-pager -u qs-verif-archives.service -u
+        qs-aide.service, /usr/bin/sudoreplay -l, /usr/bin/sudoreplay
+        [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z]
+
+$ sudo -l -U gatta
+Matching Defaults entries for gatta on qs-collecte:
+    env_reset, mail_badpass,
+    secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin,
+    use_pty, log_output
+
+Runas and Command-specific defaults for gatta:
+    Defaults!/usr/bin/systemctl restart qs-depot.service, /usr/bin/systemctl
+    restart qs-archive.service, /usr/bin/systemctl --no-pager status
+    qs-depot.service qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service, /usr/bin/journalctl --no-pager -u
+    qs-depot.service -u qs-archive.service --since today !setenv, noexec
+    Defaults!/usr/bin/aide --config\=/etc/aide/qs-collecte.conf --check,
+    /usr/sbin/ausearch -i -k qs_lecture, /usr/sbin/ausearch -i -k qs_archive,
+    /usr/sbin/ausearch -i -k qs_code, /usr/sbin/ausearch -i -k qs_conf,
+    /usr/sbin/ausearch -i -k qs_mac, /usr/sbin/ausearch -i -k qs_sudo,
+    /usr/sbin/ausearch -i -k qs_comptes, /usr/sbin/ausearch -i -k qs_luks,
+    /usr/bin/grep -F DENIED /var/log/audit/audit.log, /usr/bin/journalctl
+    --no-pager -u qs-verif-archives.service -u qs-aide.service,
+    /usr/bin/sudoreplay -l, /usr/bin/sudoreplay
+    [0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z][0-9A-Z] !setenv, noexec
+    Defaults!/usr/local/sbin/qs-sauvegarde "" !setenv
+
+User gatta may run the following commands on qs-collecte:
+    (ALL : ALL) ALL
+

@@ -1,0 +1,48 @@
+$ systemctl is-active qs-depot qs-archive; systemctl is-enabled qs-depot qs-archive
+active
+active
+enabled
+enabled
+
+$ systemctl show qs-depot qs-archive -p Id -p User -p Group -p SupplementaryGroups -p AppArmorProfile
+User=qs-collecte
+Group=qs-collecte
+SupplementaryGroups=
+AppArmorProfile=
+Id=qs-depot.service
+
+User=qs-collecte
+Group=qs-collecte
+SupplementaryGroups=
+AppArmorProfile=
+Id=qs-archive.service
+
+$ ps -o user,group,pid,cmd -p 21127; grep -E '^(Uid|Gid|Groups|CapEff|CapBnd|NoNewPrivs|Seccomp):' /proc/21127/status; cat /proc/21127/attr/apparmor/current
+USER     GROUP        PID CMD
+qs-coll+ qs-coll+   21127 /usr/bin/python3 /opt/qs-collecte/app/depot.py
+Uid:	104	104	104	104
+Gid:	105	105	105	105
+Groups:	105 
+CapEff:	0000000000000000
+CapBnd:	000001fff7fdffff
+NoNewPrivs:	1
+Seccomp:	2
+unconfined
+
+$ ps -o user,group,pid,cmd -p 21123; grep -E '^(Uid|Gid|Groups|CapEff|CapBnd|NoNewPrivs|Seccomp):' /proc/21123/status; cat /proc/21123/attr/apparmor/current
+USER     GROUP        PID CMD
+qs-coll+ qs-coll+   21123 /usr/bin/python3 /opt/qs-collecte/app/archive.py
+Uid:	104	104	104	104
+Gid:	105	105	105	105
+Groups:	105 
+CapEff:	0000000000000000
+CapBnd:	000001fff7fdffff
+NoNewPrivs:	1
+Seccomp:	2
+unconfined
+
+$ getent passwd qs-collecte qs-depot qs-archive; getent group qs-collecte qs-spool qs-analystes qs-exploitation qs-securite qs-sysadmins sudo
+qs-collecte:x:104:105::/nonexistent:/usr/sbin/nologin
+qs-collecte:x:105:
+sudo:x:27:gatta
+

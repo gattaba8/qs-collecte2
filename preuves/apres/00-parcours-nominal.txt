@@ -1,0 +1,14 @@
+$ curl -s http://127.0.0.1:8080/health
+{"etat":"disponible"}
+$ sha256sum /tmp/tmp.bP6Y9GGyyN/temoin.txt
+6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10  /tmp/tmp.bP6Y9GGyyN/temoin.txt
+
+$ curl -s --data-binary @/tmp/tmp.bP6Y9GGyyN/temoin.txt -H 'Content-Type: application/octet-stream' http://127.0.0.1:8080/pieces | tee /tmp/tmp.bP6Y9GGyyN/reponse.json
+{"numero":"P-20261220T162300Z-3641a8963058126c","sha256":"6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10"}
+$ ls -l /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T162300Z-3641a8963058126c.json; find /srv/qs-archives/qs-collecte/archive/objets -name 6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10 -printf '%M %u:%g %p\n'
+-rw-r----- 1 qs-archive qs-analystes 365 Dec 20 16:23 /srv/qs-archives/qs-collecte/archive/dossiers/P-20261220T162300Z-3641a8963058126c.json
+-rw-r----- qs-archive:qs-analystes /srv/qs-archives/qs-collecte/archive/objets/6a/6a66a32abdf89d9741fd2e8939f9c73c8b2e3dbbfc713e0e22b6f9feeafe7e10
+
+$ sudo -iu analyste1 qs-analyst verifier P-20261220T162300Z-3641a8963058126c
+P-20261220T162300Z-3641a8963058126c : pièce intègre
+

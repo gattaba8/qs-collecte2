@@ -1,0 +1,23 @@
+$ date -Is; hostname; . /etc/os-release; echo "$PRETTY_NAME (debian_version $(cat /etc/debian_version))"; uname -r
+2026-12-20T17:09:57+00:00
+qs-collecte
+Debian GNU/Linux 13 (trixie) (debian_version 13.8)
+6.12.118+deb13-arm64
+
+$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+NAME     SIZE TYPE FSTYPE  MOUNTPOINTS
+vda        3G disk         
+├─vda1   2.9G part ext4    /
+└─vda15  127M part vfat    /boot/efi
+vdb        2G disk         
+vdc      900K disk iso9660 
+
+$ findmnt /srv/qs-archives || echo "(pas un point de montage : dossier du disque système)"
+(pas un point de montage : dossier du disque système)
+
+$ cryptsetup status qs_archives 2>&1 | head -8
+/dev/mapper/qs_archives is inactive.
+
+$ cat /etc/crypttab; grep qs-archives /etc/fstab
+# <target name>	<source device>		<key file>	<options>
+

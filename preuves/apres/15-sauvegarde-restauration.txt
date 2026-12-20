@@ -1,0 +1,58 @@
+$ qs-sauvegarde
+Sauvegarde : /srv/qs-archives/sauvegardes/qs-archives-20261220T171323Z.tar.gz (16 pièce(s) inventoriée(s), 16 manifeste(s) dans l'archive)
+
+$ ls -l /srv/qs-archives/sauvegardes/
+total 24
+-rw------- 1 root root  1812 Dec 20 17:13 qs-archives-20261220T171323Z.inventaire.txt
+-rw------- 1 root root   212 Dec 20 17:13 qs-archives-20261220T171323Z.sha256
+-rw------- 1 root root 14109 Dec 20 17:13 qs-archives-20261220T171323Z.tar.gz
+
+$ rm -f /srv/qs-archives/qs-collecte/archive/objets/10/1087b52d31eb525bd35dfb43d60e21ec1be23427cd207f7b8dcd61e57a97b166    # PERTE simulée
+
+$ echo corrompu >> /srv/qs-archives/qs-collecte/archive/objets/30/30bc981ce52eb4321f6060de67598239ec2b0829a8e28b4d0f96a061340e7984    # ALTÉRATION simulée
+
+$ systemctl start qs-verif-archives.service; journalctl -u qs-verif-archives -n 20 -o cat --no-pager | grep -E "ALERTE|^verification" | tail -3
+Job for qs-verif-archives.service failed because the control process exited with error code.
+See "systemctl status qs-verif-archives.service" and "journalctl -xeu qs-verif-archives.service" for details.
+ALERTE: pièce non intègre: P-20261220T171211Z-e6f0c0e84bf15e6b
+ALERTE: pièce non intègre: P-20261220T171248Z-c2bba40d3f957389
+verification: 16 pièce(s), 2 erreur(s)
+
+$ mv /srv/qs-archives/qs-collecte/archive/objets/30/30bc981ce52eb4321f6060de67598239ec2b0829a8e28b4d0f96a061340e7984 /srv/qs-archives/quarantaine/   # on garde la preuve de l'altération
+
+$ F=$(ls -1 /srv/qs-archives/sauvegardes/qs-archives-*.tar.gz | tail -1); echo "$F"; sh scripts/restauration.sh "$F" 2>&1 | grep -vE '^$|^== (Pré|Comptes|Arrêt|Code|Arbo|Config|AppArmor|sudo|Noyau|Journaux|Retrait|Démarrage|AIDE : nouvelle)|perm used without an arch'
+/srv/qs-archives/sauvegardes/qs-archives-20261220T171323Z.tar.gz
+== Intégrité de la sauvegarde
+qs-archives-20261220T171323Z.tar.gz: OK
+qs-archives-20261220T171323Z.inventaire.txt: OK
+== Extraction (fichiers existants conservés : --skip-old-files)
+== Remise en conformité des droits et redémarrage
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+aucun écart.
+Déploiement terminé. Lance maintenant : sudo scripts/check.sh
+== Vérification de chaque pièce de l'inventaire
+  OK  P-20261220T170951Z-a4254df3d0c39888
+  OK  P-20261220T170952Z-e9d6408a4afe257b
+  OK  P-20261220T170956Z-236b82f9dcf3fff0
+  OK  P-20261220T171149Z-183b7ef7364f0482
+  OK  P-20261220T171211Z-410656afada2703e
+  OK  P-20261220T171211Z-4d7d8cac09fb1f83
+  OK  P-20261220T171211Z-54c2b22a42872efe
+  OK  P-20261220T171211Z-9f25161da817233e
+  OK  P-20261220T171211Z-b431bd722a3f314c
+  OK  P-20261220T171211Z-b6e35a8f4079d6e5
+  OK  P-20261220T171211Z-becf266424c8c251
+  OK  P-20261220T171211Z-c57cdc6128930010
+  OK  P-20261220T171211Z-cbc12e98c65e59a6
+  OK  P-20261220T171211Z-e15a3fe964704514
+  OK  P-20261220T171211Z-e6f0c0e84bf15e6b
+  OK  P-20261220T171248Z-c2bba40d3f957389
+Restauration vérifiée : 16 pièce(s).
+
+$ systemctl start qs-verif-archives.service; journalctl -u qs-verif-archives -n 20 -o cat --no-pager | grep -E "ALERTE|^verification" | tail -1
+verification: 16 pièce(s), 0 erreur(s)
+
+$ sha256sum /srv/qs-archives/qs-collecte/archive/objets/10/1087b52d31eb525bd35dfb43d60e21ec1be23427cd207f7b8dcd61e57a97b166 /srv/qs-archives/qs-collecte/archive/objets/30/30bc981ce52eb4321f6060de67598239ec2b0829a8e28b4d0f96a061340e7984 | awk '{print substr($1,1,16), $2}'   # le nom du fichier EST son SHA-256 : comparer
+1087b52d31eb525b /srv/qs-archives/qs-collecte/archive/objets/10/1087b52d31eb525bd35dfb43d60e21ec1be23427cd207f7b8dcd61e57a97b166
+30bc981ce52eb432 /srv/qs-archives/qs-collecte/archive/objets/30/30bc981ce52eb4321f6060de67598239ec2b0829a8e28b4d0f96a061340e7984
+

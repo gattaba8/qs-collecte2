@@ -1,0 +1,12 @@
+$ ss -ltnp
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                   
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=318,fd=21))
+LISTEN 0      20         127.0.0.1:25        0.0.0.0:*    users:(("exim4",pid=20923,fd=5))         
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=318,fd=19))
+LISTEN 0      4096         0.0.0.0:5355      0.0.0.0:*    users:(("systemd-resolve",pid=318,fd=12))
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=604,fd=6))            
+LISTEN 0      5          127.0.0.1:8080      0.0.0.0:*    users:(("python3",pid=21127,fd=3))       
+LISTEN 0      20             [::1]:25           [::]:*    users:(("exim4",pid=20923,fd=6))         
+LISTEN 0      4096            [::]:5355         [::]:*    users:(("systemd-resolve",pid=318,fd=14))
+LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=604,fd=7))            
+

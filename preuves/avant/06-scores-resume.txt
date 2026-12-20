@@ -1,0 +1,4 @@
+$ for s in qs-depot qs-archive; do printf "%s : " $s; systemd-analyze security $s.service --no-pager | tail -1; done
+qs-depot : → Overall exposure level for qs-depot.service: 6.9 MEDIUM :-|
+qs-archive : → Overall exposure level for qs-archive.service: 6.8 MEDIUM :-|
+

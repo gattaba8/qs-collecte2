@@ -1,0 +1,91 @@
+$ echo "# essai : modification hors procédure" >> /etc/systemd/system/qs-archive.service
+
+$ sed -i "1i # Volume des archives QS Collecte : fichier clé local, phrase de secours conservée hors du serveur" /etc/crypttab
+
+$ sh scripts/deploy.sh 2>&1 | grep -v "perm used without an arch"
+
+== Pré-requis
+
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+Start timestamp: 2026-12-20 17:12:38 +0000 (AIDE 0.19.1)
+AIDE found differences between database and filesystem!!
+
+Summary:
+  Total number of entries:	35
+  Added entries:		0
+  Removed entries:		0
+  Changed entries:		2
+
+---------------------------------------------------
+Changed entries:
+---------------------------------------------------
+
+f > ...     H..    : /etc/crypttab
+f > ...     H..    : /etc/systemd/system/qs-archive.service
+
+---------------------------------------------------
+Detailed information about changes:
+---------------------------------------------------
+
+File: /etc/crypttab
+ Size      : 159                              | 260
+ SHA256    : UdsRflkxd4Z056kYoLOh21MCEYe4Ru11 | vDdHdsInIpoUM4MxnbrONmVUeW7O9NyC
+             YWDFA5LnE+A=                     | /HYpYpfpM/U=
+
+File: /etc/systemd/system/qs-archive.service
+ Size      : 2076                             | 2115
+ SHA256    : w6TL/hznmyCNWK8/A7i2VIv+dMo06SV+ | /hsOefMkp/Zi7abrRx7qUZ0+rcyliuF0
+             xJ/Q+hczwuM=                     | GD0rLOciVqw=
+
+
+---------------------------------------------------
+The attributes of the (uncompressed) database(s):
+---------------------------------------------------
+
+/var/lib/aide/qs-collecte.db
+ SHA256    : 37444UfbGk4I4tjNgCeJk+yRsa9urGrW
+             /LpI8zLp8A4=
+ SHA512    : /OgSRBGlnuSzXrrIwkIIMtApWgj7PGko
+             0FJN3aOfeAwFI4X78USG7fWvxneOWbis
+Erreur: AIDE signale une modification hors procédure. Examiner, puis relancer avec --accepter-ecarts-aide.
+
+$ sh scripts/deploy.sh --accepter-ecarts-aide 2>&1 | grep -v "perm used without an arch"   # écarts examinés : la ligne de crypttab est voulue, l unité est réinstallée depuis le dépôt
+
+== Pré-requis
+
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+écart(s) constaté(s) et accepté(s) (--accepter-ecarts-aide) : base précédente copiée en /var/lib/aide/qs-collecte.db.prev (jusqu'au prochain déploiement)
+
+== Comptes et groupes (moindre privilège : un compte par rôle)
+
+== Arrêt des services pendant la mise à jour
+
+== Code applicatif (root:root, lecture seule pour les services)
+
+== Arborescence des données sur le volume chiffré
+
+== Configuration, outils et unités
+
+== AppArmor : chargement des profils en mode enforce
+
+== sudo : règles des trois groupes d'administration, validées par visudo avant installation
+
+== Noyau : sysctl
+
+== Journaux : journald persistant et règles Audit
+
+== Retrait de l'ancien compte partagé qs-collecte (s'il ne possède plus rien)
+
+== Démarrage
+
+== AIDE : nouvelle référence (le déploiement est un changement autorisé)
+
+Déploiement terminé. Lance maintenant : sudo scripts/check.sh
+
+$ tail -1 /etc/systemd/system/qs-archive.service; aide --config=/etc/aide/qs-collecte.conf --check | head -4
+WantedBy=multi-user.target
+Start timestamp: 2026-12-20 17:12:47 +0000 (AIDE 0.19.1)
+AIDE found NO differences between database and filesystem. Looks okay!!
+
+Number of entries:	35
+

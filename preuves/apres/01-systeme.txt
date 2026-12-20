@@ -1,0 +1,35 @@
+$ date -Is; hostname; . /etc/os-release; echo "$PRETTY_NAME (debian_version $(cat /etc/debian_version))"; uname -r
+2026-12-20T16:23:03+00:00
+qs-collecte
+Debian GNU/Linux 13 (trixie) (debian_version 13.8)
+6.12.118+deb13-arm64
+
+$ lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS
+NAME             SIZE TYPE  FSTYPE      MOUNTPOINTS
+vda                3G disk              
+├─vda1           2.9G part  ext4        /
+└─vda15          127M part  vfat        /boot/efi
+vdb                2G disk              
+└─vdb1             2G part  crypto_LUKS 
+  └─qs_archives    2G crypt ext4        /srv/qs-archives
+vdc              900K disk  iso9660     
+
+$ findmnt /srv/qs-archives || echo "(pas un point de montage : dossier du disque système)"
+TARGET           SOURCE                  FSTYPE OPTIONS
+/srv/qs-archives /dev/mapper/qs_archives ext4   rw,nosuid,nodev,noexec,relatime
+
+$ cryptsetup status qs_archives 2>&1 | head -8
+/dev/mapper/qs_archives is active and is in use.
+  type:    LUKS2
+  cipher:  aes-xts-plain64
+  keysize: 512 bits
+  key location: keyring
+  device:  /dev/vdb1
+  sector size:  512
+  offset:  32768 sectors
+
+$ cat /etc/crypttab; grep qs-archives /etc/fstab
+# <target name>	<source device>		<key file>	<options>
+qs_archives UUID=37a98b21-3b90-4f48-b30a-2410ae5fca62 /etc/cryptsetup-keys.d/qs_archives.key luks,nofail
+/dev/mapper/qs_archives /srv/qs-archives ext4 defaults,nodev,nosuid,noexec,nofail 0 2
+

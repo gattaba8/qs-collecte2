@@ -1,0 +1,72 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+[Unit]
+Description=QS Collecte - service d'archivage (durci)
+After=local-fs.target apparmor.service qs-archives-audit.service
+Requires=apparmor.service
+# Pas d'archivage sans traçabilité : sans les règles Audit des archives, le service ne démarre pas
+# et les pièces attendent dans le spool.
+Requires=qs-archives-audit.service
+RequiresMountsFor=/srv/qs-archives
+
+[Service]
+Type=simple
+User=qs-archive
+Group=qs-archive
+SupplementaryGroups=qs-spool
+EnvironmentFile=/etc/default/qs-collecte
+ExecStartPre=/usr/bin/python3 /opt/qs-collecte/app/controle_demarrage.py archive
+ExecStart=/usr/bin/python3 /opt/qs-collecte/app/archive.py
+Restart=on-failure
+RestartSec=2s
+UMask=0027
+
+AppArmorProfile=qs-archive
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+# Spool en un seul montage : le renommage attente/ -> traitement/ l'exige (sinon EXDEV).
+ReadWritePaths=/srv/qs-archives/spool /srv/qs-archives/qs-collecte/archive
+InaccessiblePaths=-/srv/qs-archives/sauvegardes -/srv/qs-archives/quarantaine
+
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+PrivateIPC=yes
+
+# Aucun réseau : les journaux passent par le descripteur hérité de journald.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# EPERM : un appel refusé échoue sans tuer le service, mais sans trace Audit.
+# Pour diagnostiquer un refus seccomp, vider ce réglage puis : ausearch -m SECCOMP.
+SystemCallErrorNumber=EPERM
+
+MemoryHigh=96M
+MemoryMax=128M
+MemorySwapMax=0
+TasksMax=16
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target

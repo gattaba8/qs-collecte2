@@ -1,0 +1,49 @@
+$ aide --config=/etc/aide/qs-collecte.conf --check | head -4
+Start timestamp: 2026-12-20 17:12:38 +0000 (AIDE 0.19.1)
+AIDE found NO differences between database and filesystem. Looks okay!!
+
+Number of entries:	35
+
+$ cp /etc/default/qs-collecte /root/qs-default.bak   # copie pour la remise en état
+
+$ echo "# modification non autorisée" >> /etc/default/qs-collecte
+
+$ aide --config=/etc/aide/qs-collecte.conf --check | grep -vE "^ *$" | sed -n "1,22p"
+Start timestamp: 2026-12-20 17:12:38 +0000 (AIDE 0.19.1)
+AIDE found differences between database and filesystem!!
+Summary:
+  Total number of entries:	35
+  Added entries:		0
+  Removed entries:		0
+  Changed entries:		1
+---------------------------------------------------
+Changed entries:
+---------------------------------------------------
+f > ...     H..    : /etc/default/qs-collecte
+---------------------------------------------------
+Detailed information about changes:
+---------------------------------------------------
+File: /etc/default/qs-collecte
+ Size      : 289                              | 319
+ SHA256    : Ae0d1l3CLFgeBrDG7UGY3sy4ibKuDrxU | EkVjJY5+KZOuw5b3GVqcLmqH4+k+Hq+B
+             nL87x7+wCeY=                     | tT852DgcS9I=
+---------------------------------------------------
+The attributes of the (uncompressed) database(s):
+---------------------------------------------------
+/var/lib/aide/qs-collecte.db
+
+$ sh scripts/deploy.sh 2>&1 | grep -E "^(==|File:|Erreur)"   # le redéploiement REFUSE de bénir l écart
+== Pré-requis
+== AIDE : le serveur est-il encore dans l'état du dernier déploiement ?
+File: /etc/default/qs-collecte
+Erreur: AIDE signale une modification hors procédure. Examiner, puis relancer avec --accepter-ecarts-aide.
+
+$ cp /root/qs-default.bak /etc/default/qs-collecte && aide --config=/etc/aide/qs-collecte.conf --check | head -4
+Start timestamp: 2026-12-20 17:12:38 +0000 (AIDE 0.19.1)
+AIDE found NO differences between database and filesystem. Looks okay!!
+
+Number of entries:	35
+
+$ ausearch --input-logs -k qs_conf -ts recent -i 2>/dev/null | grep -E "^type=SYSCALL" | tail -2 | grep -oE "(type|exe|comm|auid|uid|key)=[^ ]*" | paste -sd " "
+type=SYSCALL auid=root uid=root uid=root uid=root uid=root comm=sh exe=/usr/bin/dash key=qs_conf type=SYSCALL auid=root uid=root uid=root uid=root uid=root comm=cp exe=/usr/bin/cp key=qs_conf
+

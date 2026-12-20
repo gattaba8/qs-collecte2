@@ -1,0 +1,8 @@
+#!/bin/sh
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+# La racine d'archive est imposée : une variable QS_ARCHIVE héritée est ignorée.
+set -eu
+QS_ARCHIVE=/srv/qs-archives/qs-collecte/archive
+export QS_ARCHIVE
+export PYTHONDONTWRITEBYTECODE=1
+exec /usr/bin/python3 /opt/qs-collecte/app/analyst.py "$@"

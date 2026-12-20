@@ -1,0 +1,35 @@
+$ uptime
+ 16:22:39 up 0 min,  1 user,  load average: 0.41, 0.11, 0.04
+
+$ cryptsetup status qs_archives
+/dev/mapper/qs_archives is active and is in use.
+  type:    LUKS2
+  cipher:  aes-xts-plain64
+  keysize: 512 bits
+  key location: keyring
+  device:  /dev/vdb1
+  sector size:  512
+  offset:  32768 sectors
+  size:    4157440 sectors
+  mode:    read/write
+
+$ findmnt /srv/qs-archives
+TARGET           SOURCE                  FSTYPE OPTIONS
+/srv/qs-archives /dev/mapper/qs_archives ext4   rw,nosuid,nodev,noexec,relatime
+
+$ cryptsetup luksDump /dev/vdb1 | grep -E "Version|cipher:|PBKDF|^  [0-9]: luks2"
+Version:       	2
+	cipher: aes-xts-plain64
+  0: luks2
+	PBKDF:      argon2id
+  1: luks2
+	PBKDF:      argon2id
+
+$ ls -l /etc/cryptsetup-keys.d/
+total 4
+-r-------- 1 root root 64 Dec 20 16:19 qs_archives.key
+
+$ cat /etc/crypttab
+# <target name>	<source device>		<key file>	<options>
+qs_archives UUID=37a98b21-3b90-4f48-b30a-2410ae5fca62 /etc/cryptsetup-keys.d/qs_archives.key luks,nofail
+

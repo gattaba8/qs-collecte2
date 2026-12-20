@@ -1,0 +1,16 @@
+# Géré par qs-collecte2/scripts/deploy.sh : toute modification à la main sera écrasée au prochain déploiement.
+[Unit]
+Description=QS Collecte - vérification SHA-256 de toutes les pièces archivées
+RequiresMountsFor=/srv/qs-archives
+
+[Service]
+Type=oneshot
+# Compte éphémère, membre de qs-analystes seulement : lecture seule des archives.
+DynamicUser=yes
+SupplementaryGroups=qs-analystes
+ExecStart=/usr/local/sbin/qs-verif-archives
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
